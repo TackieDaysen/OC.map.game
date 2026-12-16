@@ -1,250 +1,679 @@
-<!-- ... existing code ... -->
-    .pin-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 2px;
-      padding: 1px 5px;
-      background: rgba(255, 253, 245, 0.94);
-      border: 1.5px solid var(--ink);
-      border-radius: 14px 3px 12px 4px / 4px 12px 3px 14px;
-      box-shadow: 1.5px 1.5px 0px var(--ink);
-      font-size: clamp(8px, 1.05vw, 13px);
-      line-height: 1.1;
-      font-weight: 700;
-      white-space: nowrap;
-      color: var(--ink);
-    }
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Oro Campus - Interactive Doodle Map</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Patrick+Hand&display=swap');
 
-    @media (max-width: 640px) {
-      .pin-badge {
-        padding: 1px 4px;
-        border-width: 1px;
-        box-shadow: 1px 1px 0px var(--ink);
-        font-size: 8.5px;
-        gap: 1.5px;
-      }
-      .pin-badge .pin-text {
-        max-width: 54px;
-        overflow: hidden;
-        text-overflow: ellipsis;
-      }
-    }
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    font-family: 'Patrick Hand', 'Comic Sans MS', cursive, sans-serif;
+  }
 
-    .map-pin.completed .pin-badge {
-      background: #dcfce7;
-      border-color: #15803d;
-    }
-<!-- ... existing code ... -->
-  <!-- MAIN INTERACTIVE MAP CONTAINER -->
-  <main class="flex-1 w-full max-w-7xl mx-auto px-3 py-2 flex flex-col items-center justify-center">
-    <div id="map-wrapper" class="relative w-full sketch-box overflow-hidden bg-[#fcfaf2]">
-      <!--
-        GITHUB PAGES TIP:
-        Upload your uploaded map image right next to index.html as "map.png.jpeg" or "map.png".
-        The image loader automatically checks "map.png.jpeg" first, then "map.png", and falls back to the vector doodle if neither is present yet!
-      -->
-      <img
-        id="campus-map-img"
-        src="map.png.jpeg"
-        alt="Oro Campus Hand-Drawn Doodle Map"
-        class="w-full h-auto block select-none"
-        onerror="loadNextMapSource(this)"
-      />
+  body {
+    background-color: #f4f1ea;
+    color: #1a1a1a;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-height: 100vh;
+    padding: 15px;
+  }
 
-      <!-- Interactive Hotspots Layer (Populated via JS using exact percentage coordinates matching the map) -->
-      <div id="hotspots-layer" class="absolute inset-0"></div>
+  header {
+    text-align: center;
+    margin-bottom: 12px;
+  }
+
+  header h1 {
+    font-size: 2.2rem;
+    letter-spacing: 2px;
+    border: 3px solid #1a1a1a;
+    background: #fff;
+    padding: 4px 24px;
+    box-shadow: 4px 4px 0px #1a1a1a;
+    display: inline-block;
+  }
+
+  header p {
+    margin-top: 8px;
+    font-size: 1.15rem;
+    color: #444;
+  }
+
+  /* Map Container */
+  .map-wrapper {
+    position: relative;
+    width: 100%;
+    max-width: 1150px;
+    border: 4px solid #1a1a1a;
+    box-shadow: 8px 8px 0px #1a1a1a;
+    background: #fff;
+    overflow: hidden;
+  }
+
+  .map-wrapper img {
+    display: block;
+    width: 100%;
+    height: auto;
+    user-select: none;
+  }
+
+  /* Interactive Hotspots */
+  .hotspot {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    background: rgba(255, 255, 255, 0.85);
+    border: 2.5px dashed #1a1a1a;
+    border-radius: 50px;
+    padding: 3px 10px;
+    font-size: clamp(0.65rem, 1.1vw, 0.95rem);
+    font-weight: bold;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    white-space: nowrap;
+    box-shadow: 2px 2px 0px #1a1a1a;
+    z-index: 10;
+  }
+
+  .hotspot:hover {
+    background: #ffeb3b;
+    border-style: solid;
+    transform: translate(-50%, -50%) scale(1.12);
+    z-index: 20;
+  }
+
+  .hotspot.completed {
+    background: #b9f6ca;
+    border-style: solid;
+  }
+
+  /* Modal / Mini-Game Popup */
+  .modal-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.65);
+    z-index: 100;
+    justify-content: center;
+    align-items: center;
+    padding: 15px;
+  }
+
+  .modal-overlay.active {
+    display: flex;
+  }
+
+  .game-box {
+    background: #fff;
+    border: 4px solid #1a1a1a;
+    box-shadow: 10px 10px 0px #1a1a1a;
+    width: 100%;
+    max-width: 460px;
+    padding: 22px;
+    text-align: center;
+    position: relative;
+    animation: popIn 0.2s ease-out;
+  }
+
+  @keyframes popIn {
+    from { transform: scale(0.85); opacity: 0; }
+    to { transform: scale(1); opacity: 1; }
+  }
+
+  .close-btn {
+    position: absolute;
+    top: 10px;
+    right: 12px;
+    background: #ff5252;
+    color: #fff;
+    border: 2.5px solid #1a1a1a;
+    font-size: 1.1rem;
+    font-weight: bold;
+    width: 32px;
+    height: 32px;
+    cursor: pointer;
+    box-shadow: 2px 2px 0px #1a1a1a;
+  }
+
+  .close-btn:hover {
+    background: #ff1744;
+  }
+
+  .game-title {
+    font-size: 1.7rem;
+    border-bottom: 2.5px solid #1a1a1a;
+    padding-bottom: 6px;
+    margin-bottom: 12px;
+  }
+
+  .game-desc {
+    font-size: 1.15rem;
+    margin-bottom: 15px;
+  }
+
+  .doodle-btn {
+    background: #fff;
+    border: 2.5px solid #1a1a1a;
+    padding: 8px 16px;
+    font-size: 1.15rem;
+    font-weight: bold;
+    cursor: pointer;
+    margin: 5px;
+    box-shadow: 3px 3px 0px #1a1a1a;
+    transition: transform 0.1s;
+  }
+
+  .doodle-btn:hover {
+    background: #ffeb3b;
+  }
+
+  .doodle-btn:active {
+    transform: translate(2px, 2px);
+    box-shadow: 1px 1px 0px #1a1a1a;
+  }
+
+  .doodle-input {
+    border: 2.5px solid #1a1a1a;
+    padding: 8px;
+    font-size: 1.2rem;
+    width: 120px;
+    text-align: center;
+    margin-right: 6px;
+  }
+
+  .status-msg {
+    margin-top: 14px;
+    font-size: 1.2rem;
+    font-weight: bold;
+    min-height: 28px;
+  }
+
+  /* Custom Game Elements */
+  .beer-mug {
+    width: 80px;
+    height: 120px;
+    border: 4px solid #1a1a1a;
+    border-radius: 0 0 12px 12px;
+    margin: 10px auto;
+    position: relative;
+    background: #fff;
+    overflow: hidden;
+  }
+
+  .beer-fill {
+    position: absolute;
+    bottom: 0;
+    width: 100%;
+    height: 100%;
+    background: #fbc02d;
+    border-top: 12px solid #f5f5f5;
+    transition: height 0.15s;
+  }
+
+  .grid-3x3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    max-width: 240px;
+    margin: 10px auto;
+  }
+
+  .grid-cell {
+    height: 65px;
+    border: 2.5px solid #1a1a1a;
+    font-size: 1.8rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    background: #fafafa;
+    box-shadow: 2px 2px 0px #1a1a1a;
+  }
+
+  .score-bar {
+    margin-top: 10px;
+    font-size: 1.1rem;
+    background: #fff;
+    border: 2px solid #1a1a1a;
+    padding: 4px 14px;
+    box-shadow: 3px 3px 0px #1a1a1a;
+  }
+</style>
+</head>
+<body>
+
+  <header>
+    <h1>ORO CAMPUS</h1>
+    <p>Click on any named location on the map to play a mini-game!</p>
+  </header>
+
+  <div class="score-bar" id="scoreBar">Locations Conquered: 0 / 13</div>
+
+  <div class="map-wrapper" style="margin-top: 12px;">
+    <!-- Make sure your image file is named oro-map.jpg in the same folder -->
+    <img src="oro-map.jpg" alt="Oro Campus Map">
+
+    <!-- Hotspots positioned by percentage (top, left) matching your map -->
+    <button class="hotspot" style="top: 57%; left: 10%;" onclick="openGame('girls')">Girls Dorm</button>
+    <button class="hotspot" style="top: 27%; left: 17%;" onclick="openGame('mess')">Mess</button>
+    <button class="hotspot" style="top: 33%; left: 35.5%;" onclick="openGame('franklin')">Franklin Dorm</button>
+    <button class="hotspot" style="top: 22%; left: 40%;" onclick="openGame('rechall')">Rec Hall</button>
+    <button class="hotspot" style="top: 12%; left: 42.5%;" onclick="openGame('senior')">Senior Boys Dorm</button>
+    <button class="hotspot" style="top: 23%; left: 48.5%;" onclick="openGame('admin')">Admin</button>
+    <button class="hotspot" style="top: 16%; left: 52.5%;" onclick="openGame('yr3')">Yr 3 Classroom</button>
+    <button class="hotspot" style="top: 13%; left: 63%;" onclick="openGame('ict')">ICT & Yr 2</button>
+    <button class="hotspot" style="top: 34%; left: 59.5%;" onclick="openGame('pond')">Old Fish Pond</button>
+    <button class="hotspot" style="top: 31%; left: 68.5%;" onclick="openGame('guard')">CBC Guard House</button>
+    <button class="hotspot" style="top: 23.5%; left: 76%;" onclick="openGame('library')">Library</button>
+    <button class="hotspot" style="top: 52.5%; left: 68.5%;" onclick="openGame('basketball')">Basketball Court</button>
+    <button class="hotspot" style="top: 53.5%; left: 86.5%;" onclick="openGame('workshop')">Workshop</button>
+  </div>
+
+  <!-- Modal Container -->
+  <div class="modal-overlay" id="modal">
+    <div class="game-box">
+      <button class="close-btn" onclick="closeGame()">X</button>
+      <div id="gameContent"></div>
     </div>
+  </div>
 
-    <!-- Quick Location Bar for Mobile / Accessibility -->
-    <div class="w-full mt-3 sketch-box p-2.5">
-      <div class="flex items-center justify-between mb-1.5 px-1">
-        <span class="text-sm font-bold text-stone-700">🧭 Quick Jump to Campus Locations:</span>
-        <button id="reset-progress-btn" class="text-xs underline text-stone-500 hover:text-red-700 cursor-pointer">Reset Progress</button>
-      </div>
-      <div id="quick-jump-list" class="flex flex-wrap gap-1.5"></div>
-    </div>
+<script>
+  const completedSet = new Set();
+  let activeTimer = null;
 
-    <!-- Clean Unobstructed Map Sample at Bottom -->
-    <section class="w-full mt-4 mb-6 sketch-box overflow-hidden bg-[#fcfaf2]" aria-label="Full Oro Campus Map View">
-      <img
-        id="campus-map-sample"
-        src="map.png.jpeg"
-        alt="Oro Campus Map Full View"
-        class="w-full h-auto block select-none"
-        onerror="loadNextMapSource(this)"
-      />
-    </section>
-  </main>
-
-  <!-- MINI-GAME MODAL -->
-<!-- ... existing code ... -->
-        <p><strong>3. Using Your Doodle Map Image on GitHub:</strong></p>
-        <ul class="list-disc pl-5 space-y-1 text-sm bg-amber-50 p-2.5 rounded-lg border border-stone-400">
-          <li>Save your uploaded Oro Campus map image as <code>map.png.jpeg</code> (or <code>map.png</code>) in the exact same folder as this <code>index.html</code> file.</li>
-          <li>Push both <code>index.html</code> and your map image to a GitHub repository and enable <strong>GitHub Pages</strong> in Settings → Pages.</li>
-          <li>If neither image file is present yet, the app automatically draws a built-in vector doodle fallback map so it works immediately!</li>
-        </ul>
-      </div>
-<!-- ... existing code ... -->
-    /* ============================================================================
-       2. MULTI-SOURCE MAP LOADER & FALLBACK HAND-DRAWN SVG MAP
-       ============================================================================ */
-    function loadNextMapSource(imgEl) {
-      const step = parseInt(imgEl.dataset.fallbackStep || '0', 10);
-      if (step === 0) {
-        imgEl.dataset.fallbackStep = '1';
-        imgEl.src = 'map.png';
-        return;
+  function markComplete(id, btnElement) {
+    completedSet.add(id);
+    document.getElementById('scoreBar').innerText = `Locations Conquered: ${completedSet.size} / 13`;
+    document.querySelectorAll('.hotspot').forEach(btn => {
+      if (btn.getAttribute('onclick').includes(`'${id}'`)) {
+        btn.classList.add('completed');
       }
-      imgEl.onerror = null;
-      handleMapFallback(imgEl);
-    }
+    });
+  }
 
-    function handleMapFallback(imgEl) {
-      // Procedurally builds a detailed black-and-white storybook doodle map
-<!-- ... existing code ... -->
-    /* ============================================================================
-       3. ALL 14 ORO CAMPUS LOCATIONS & COORDINATES (Matched to Uploaded Map)
-       ============================================================================ */
-    const LOCATIONS = [
-      {
-        id: 'girls_dorm',
-        name: 'Girls Dorm',
-        shortName: 'Girls',
-        icon: '🎀',
-        x: 11.5, y: 58,
-        subtitle: 'Secret Locker Guessing Game — Crack the 3-digit padlock code!'
-      },
-      {
-        id: 'mess',
-        name: 'Mess',
-        shortName: 'Mess',
-        icon: '🍲',
-        x: 16.5, y: 26,
-        subtitle: 'Kai Catcher — Catch falling plates of hot food & avoid burnt pots!'
-      },
-      {
-        id: 'franklin_dorm',
-        name: 'Franklin Dormitory',
-        shortName: 'Franklin',
-        icon: '🛏️',
-        x: 34.5, y: 33.5,
-        subtitle: 'Curfew Lights-Out — Turn off all dorm windows before the bell!'
-      },
-      {
-        id: 'rechall',
-        name: 'Rechall',
-        shortName: 'Rechall',
-        icon: '🏓',
-        x: 40, y: 21.5,
-        subtitle: 'Rec Hall Ping-Pong — Keep the rally going as speed increases!'
-      },
-      {
-        id: 'senior_boys',
-        name: 'Senior Boys Dormitory',
-        shortName: 'Sr Boys',
-        icon: '🍺',
-        x: 43, y: 10.5,
-        subtitle: 'SP Beer Chug Challenge — Hold to pour & chug to the target line without foaming over!'
-      },
-      {
-        id: 'admin',
-        name: 'Admin',
-        shortName: 'Admin',
-        icon: '📋',
-        x: 49, y: 22.5,
-        subtitle: 'Leave Pass Stamper — Approve valid passes (✅) and reject fake ones (❌)!'
-      },
-      {
-        id: 'yr3_class',
-        name: 'Yr 3 Classroom',
-        shortName: 'Yr 3',
-        icon: '📐',
-        x: 53.5, y: 14.5,
-        subtitle: 'Pop Quiz Blitz — Answer quick campus & math questions fast!'
-      },
-      {
-        id: 'ict_yr2',
-        name: 'ICT & Yr 2 Classroom',
-        shortName: 'ICT/Yr2',
-        icon: '📡',
-        x: 64.5, y: 12.5,
-        subtitle: 'Satellite Dish Signal — Repeat the flashing dish sequence to restore Wi-Fi!'
-      },
-      {
-        id: 'fish_pond',
-        name: 'Old Fish Pond',
-        shortName: 'Pond',
-        icon: '🐟',
-        x: 61, y: 33.5,
-        subtitle: 'Pond Casting — Time your hook when the shadow swims through the ring!'
-      },
-      {
-        id: 'cbc_guard',
-        name: 'CBC Guard House',
-        shortName: 'Guard',
-        icon: '🛡️',
-        x: 70, y: 31,
-        subtitle: 'Gatekeeper Patrol — Spot the campus intruders sneaking past the gate!'
-      },
-      {
-        id: 'library',
-        name: 'Library',
-        shortName: 'Library',
-        icon: '📚',
-        x: 76, y: 22,
-        subtitle: 'Quiet in the Library! — Tap noisy whispering books before the noise meter fills!'
-      },
-      {
-        id: 'basketball',
-        name: 'Basketball Court',
-        shortName: 'Hoops',
-        icon: '🏀',
-        x: 71.5, y: 51,
-        subtitle: 'Campus Hoops — Stop the power bar in the sweet spot to swish shots!'
-      },
-      {
-        id: 'workshop',
-        name: 'Workshop',
-        shortName: 'Workshop',
-        icon: '🔨',
-        x: 86.5, y: 53.5,
-        subtitle: 'Nail Driver — Tap when the hammer aligns with each loose nail!'
-      },
-      {
-        id: 'dkaa',
-        name: 'DKAA Compound',
-        shortName: 'DKAA',
-        icon: '🥥',
-        x: 96.5, y: 52,
-        subtitle: 'Coconut Harvest — Tap falling coconuts from the palms before they hit the ground!'
-      }
-    ];
-<!-- ... existing code ... -->
-        if (state.showPins) {
-          const isMobile = window.innerWidth < 640;
-          const labelText = isMobile && loc.shortName ? loc.shortName : loc.name;
-          btn.innerHTML = `
-            <span class="pin-badge">
-              <span>${done ? '⭐' : loc.icon}</span>
-              <span class="pin-text">${labelText}</span>
-            </span>
-          `;
+  function closeGame() {
+    clearInterval(activeTimer);
+    document.getElementById('modal').classList.remove('active');
+  }
+
+  function openGame(place) {
+    clearInterval(activeTimer);
+    const content = document.getElementById('gameContent');
+    document.getElementById('modal').classList.add('active');
+
+    // 1. GIRLS DORM - Number Guessing Game
+    if (place === 'girls') {
+      const secret = Math.floor(Math.random() * 20) + 1;
+      let tries = 5;
+      content.innerHTML = `
+        <h2 class="game-title">Girls Dorm: Secret Passcode</h2>
+        <p class="game-desc">Guess the dorm curfew code between <b>1 and 20</b>! You have <span id="gTries">5</span> tries.</p>
+        <input type="number" id="gInput" class="doodle-input" min="1" max="20" placeholder="1-20">
+        <button class="doodle-btn" id="gBtn">Guess</button>
+        <div class="status-msg" id="gMsg"></div>
+      `;
+      document.getElementById('gBtn').onclick = () => {
+        const val = parseInt(document.getElementById('gInput').value);
+        const msg = document.getElementById('gMsg');
+        if (!val || val < 1 || val > 20) { msg.innerText = "Enter a number from 1 to 20!"; return; }
+        tries--;
+        document.getElementById('gTries').innerText = tries;
+        if (val === secret) {
+          msg.innerText = `🎉 Correct! The code was ${secret}!`;
+          markComplete('girls');
+        } else if (tries === 0) {
+          msg.innerText = `❌ Out of tries! The code was ${secret}.`;
         } else {
-          btn.innerHTML = `
-            <span class="pin-badge !px-1.5 !py-0.5">
-              <span>${done ? '⭐' : loc.icon}</span>
-            </span>
-          `;
+          msg.innerText = val < secret ? "⬆️ Too low! Guess higher." : "⬇️ Too high! Guess lower.";
         }
-<!-- ... existing code ... -->
-    // Re-render hotspot label lengths cleanly on screen resize/orientation change
-    window.addEventListener('resize', renderHotspots);
+      };
+    }
 
-    // Boot App
-    updateHUD();
-    renderHotspots();
-    renderQuickJump();
-  </script>
+    // 2. SENIOR BOYS DORM - Beer Chugging Game
+    else if (place === 'senior') {
+      let beerLeft = 100;
+      let timeLeft = 7.0;
+      let started = false;
+      content.innerHTML = `
+        <h2 class="game-title">Senior Boys Dorm: Beer Chug!</h2>
+        <p class="game-desc">Mash the <b>CHUG!</b> button as fast as you can before the 7-second timer runs out!</p>
+        <div class="beer-mug"><div class="beer-fill" id="beerFill"></div></div>
+        <p>Time Left: <b id="bTime">7.0</b>s</p>
+        <button class="doodle-btn" id="chugBtn" style="font-size:1.4rem; padding:10px 25px;">🍺 CHUG!</button>
+        <div class="status-msg" id="bMsg"></div>
+      `;
+      document.getElementById('chugBtn').onclick = () => {
+        if (beerLeft <= 0 || timeLeft <= 0) return;
+        if (!started) {
+          started = true;
+          activeTimer = setInterval(() => {
+            timeLeft = Math.max(0, timeLeft - 0.1);
+            document.getElementById('bTime').innerText = timeLeft.toFixed(1);
+            if (timeLeft <= 0 && beerLeft > 0) {
+              clearInterval(activeTimer);
+              document.getElementById('bMsg').innerText = "😵 Too slow! You didn't finish the mug!";
+            }
+          }, 100);
+        }
+        beerLeft = Math.max(0, beerLeft - 6);
+        document.getElementById('beerFill').style.height = beerLeft + '%';
+        if (beerLeft === 0) {
+          clearInterval(activeTimer);
+          document.getElementById('bMsg').innerText = "🍻 LEGEND! Empty mug in record time!";
+          markComplete('senior');
+        }
+      };
+    }
+
+    // 3. MESS - Food Catching / Plate Builder Game
+    else if (place === 'mess') {
+      let score = 0;
+      const items = [
+        { icon: "🍛", good: true },
+        { icon: "🍌", good: true },
+        { icon: "🍗", good: true },
+        { icon: "🧦", good: false },
+        { icon: "🪳", good: false }
+      ];
+      content.innerHTML = `
+        <h2 class="game-title">Mess Hall: Lunch Rush</h2>
+        <p class="game-desc">Click the <b>good food</b> to fill your plate (5 points), avoid the gross stuff!</p>
+        <div style="font-size:1.2rem;">Plate Score: <b id="mScore">0</b> / 5</div>
+        <div class="grid-3x3" id="messGrid"></div>
+        <div class="status-msg" id="mMsg"></div>
+      `;
+      function renderMess() {
+        const grid = document.getElementById('messGrid');
+        if (!grid) return;
+        grid.innerHTML = '';
+        for (let i = 0; i < 6; i++) {
+          const item = items[Math.floor(Math.random() * items.length)];
+          const cell = document.createElement('div');
+          cell.className = 'grid-cell';
+          cell.innerText = item.icon;
+          cell.onclick = () => {
+            if (score >= 5) return;
+            if (item.good) {
+              score++;
+              document.getElementById('mMsg').innerText = "😋 Delicious!";
+            } else {
+              score = Math.max(0, score - 1);
+              document.getElementById('mMsg').innerText = "🤮 Eww! Not edible!";
+            }
+            document.getElementById('mScore').innerText = score;
+            if (score >= 5) {
+              clearInterval(activeTimer);
+              document.getElementById('mMsg').innerText = "🍽️ Full stomach! Mess challenge complete!";
+              markComplete('mess');
+            } else {
+              renderMess();
+            }
+          };
+          grid.appendChild(cell);
+        }
+      }
+      renderMess();
+      activeTimer = setInterval(renderMess, 1100);
+    }
+
+    // 4. BASKETBALL COURT - Free Throw Timing Game
+    else if (place === 'basketball') {
+      let pos = 0, dir = 4, makes = 0;
+      content.innerHTML = `
+        <h2 class="game-title">Basketball Court: Free Throws</h2>
+        <p class="game-desc">Hit <b>SHOOT!</b> when the ball enters the green hoop zone (3 baskets to win).</p>
+        <div style="width:100%; height:30px; border:2.5px solid #1a1a1a; position:relative; background:#eee; margin:15px 0;">
+          <div style="position:absolute; left:40%; width:20%; height:100%; background:#a5d6a7;"></div>
+          <div id="ballMarker" style="position:absolute; left:0%; top:2px; font-size:1.2rem;">🏀</div>
+        </div>
+        <p>Baskets Made: <b id="hoopScore">0</b> / 3</p>
+        <button class="doodle-btn" id="shootBtn">SHOOT!</button>
+        <div class="status-msg" id="hoopMsg"></div>
+      `;
+      activeTimer = setInterval(() => {
+        pos += dir;
+        if (pos >= 92 || pos <= 0) dir *= -1;
+        const marker = document.getElementById('ballMarker');
+        if (marker) marker.style.left = pos + '%';
+      }, 30);
+      document.getElementById('shootBtn').onclick = () => {
+        if (pos >= 36 && pos <= 60) {
+          makes++;
+          document.getElementById('hoopScore').innerText = makes;
+          document.getElementById('hoopMsg').innerText = "🔥 SWISH!";
+          if (makes >= 3) {
+            clearInterval(activeTimer);
+            document.getElementById('hoopMsg').innerText = "🏆 Court Champion! 3/3 Swishes!";
+            markComplete('basketball');
+          }
+        } else {
+          document.getElementById('hoopMsg').innerText = "🧱 Brick! Missed the hoop.";
+        }
+      };
+    }
+
+    // 5. OLD FISH POND - Whack-a-Frog / Fishing
+    else if (place === 'pond') {
+      let caught = 0;
+      content.innerHTML = `
+        <h2 class="game-title">Old Fish Pond: Frog Catcher</h2>
+        <p class="game-desc">There are no fish left, only frogs! Click <b>3 frogs</b> before they hop away.</p>
+        <div class="grid-3x3" id="pondGrid"></div>
+        <div class="status-msg" id="pondMsg">Frogs Caught: 0 / 3</div>
+      `;
+      function hop() {
+        const grid = document.getElementById('pondGrid');
+        if (!grid) return;
+        grid.innerHTML = '';
+        const frogPos = Math.floor(Math.random() * 9);
+        for (let i = 0; i < 9; i++) {
+          const cell = document.createElement('div');
+          cell.className = 'grid-cell';
+          cell.innerText = i === frogPos ? '🐸' : '💧';
+          cell.onclick = () => {
+            if (i === frogPos && caught < 3) {
+              caught++;
+              document.getElementById('pondMsg').innerText = `Frogs Caught: ${caught} / 3`;
+              if (caught >= 3) {
+                clearInterval(activeTimer);
+                document.getElementById('pondMsg').innerText = "🐸 Nice reflexes! You caught 3 pond frogs!";
+                markComplete('pond');
+              } else {
+                hop();
+              }
+            }
+          };
+          grid.appendChild(cell);
+        }
+      }
+      hop();
+      activeTimer = setInterval(hop, 900);
+    }
+
+    // 6. FRANKLIN DORM - Rock Paper Scissors
+    else if (place === 'franklin') {
+      content.innerHTML = `
+        <h2 class="game-title">Franklin Dorm: Bunk Battle</h2>
+        <p class="game-desc">Beat your roommate in <b>Rock, Paper, Scissors</b> to claim the top bunk!</p>
+        <div>
+          <button class="doodle-btn" onclick="playRPS('Rock')">🪨 Rock</button>
+          <button class="doodle-btn" onclick="playRPS('Paper')">📄 Paper</button>
+          <button class="doodle-btn" onclick="playRPS('Scissors')">✂️ Scissors</button>
+        </div>
+        <div class="status-msg" id="rpsMsg"></div>
+      `;
+      window.playRPS = (pick) => {
+        const opts = ['Rock', 'Paper', 'Scissors'];
+        const cpu = opts[Math.floor(Math.random() * 3)];
+        const msg = document.getElementById('rpsMsg');
+        if (pick === cpu) {
+          msg.innerText = `Tie! Both picked ${pick}. Try again!`;
+        } else if (
+          (pick === 'Rock' && cpu === 'Scissors') ||
+          (pick === 'Paper' && cpu === 'Rock') ||
+          (pick === 'Scissors' && cpu === 'Paper')
+        ) {
+          msg.innerText = `🎉 You picked ${pick}, Roommate picked ${cpu}. Top bunk is yours!`;
+          markComplete('franklin');
+        } else {
+          msg.innerText = `😅 Roommate picked ${cpu} and beat ${pick}. Go again!`;
+        }
+      };
+    }
+
+    // 7. REC HALL - Ping Pong Rally
+    else if (place === 'rechall') {
+      let hits = 0;
+      content.innerHTML = `
+        <h2 class="game-title">Rec Hall: Ping Pong Rally</h2>
+        <p class="game-desc">Keep the rally alive! Click the ping-pong paddle <b>5 times</b> without missing.</p>
+        <button class="doodle-btn" id="pongBtn" style="font-size:1.5rem;">🏓 Hit Ball!</button>
+        <div class="status-msg" id="pongMsg">Rally Count: 0 / 5</div>
+      `;
+      document.getElementById('pongBtn').onclick = (e) => {
+        hits++;
+        e.target.style.transform = `translateX(${(Math.random() * 80 - 40)}px)`;
+        document.getElementById('pongMsg').innerText = `Rally Count: ${hits} / 5`;
+        if (hits >= 5) {
+          e.target.style.transform = 'none';
+          document.getElementById('pongMsg').innerText = "🏆 Unbeatable! Rec Hall Ping-Pong Champ!";
+          markComplete('rechall');
+        }
+      };
+    }
+
+    // 8. ADMIN - Stamp the Paperwork
+    else if (place === 'admin') {
+      let stamps = 0;
+      content.innerHTML = `
+        <h2 class="game-title">Admin Office: Permission Slip</h2>
+        <p class="game-desc">Stamp <b>APPROVED</b> 4 times on the principal's forms!</p>
+        <button class="doodle-btn" id="stampBtn" style="background:#ffccbc;">🖋️ STAMP APPROVED</button>
+        <div class="status-msg" id="adminMsg">Forms Stamped: 0 / 4</div>
+      `;
+      document.getElementById('stampBtn').onclick = () => {
+        stamps++;
+        document.getElementById('adminMsg').innerText = `Forms Stamped: ${stamps} / 4`;
+        if (stamps >= 4) {
+          document.getElementById('adminMsg').innerText = "✅ All paperwork approved! You're free to go!";
+          markComplete('admin');
+        }
+      };
+    }
+
+    // 9. YR 3 CLASSROOM - Quick Pop Quiz
+    else if (place === 'yr3') {
+      const a = Math.floor(Math.random() * 12) + 4;
+      const b = Math.floor(Math.random() * 9) + 3;
+      content.innerHTML = `
+        <h2 class="game-title">Yr 3 Classroom: Pop Quiz</h2>
+        <p class="game-desc">Quick! Solve the board problem before the bell rings:<br><b style="font-size:1.6rem;">${a} × ${b} = ?</b></p>
+        <input type="number" id="mathIn" class="doodle-input">
+        <button class="doodle-btn" id="mathBtn">Submit</button>
+        <div class="status-msg" id="mathMsg"></div>
+      `;
+      document.getElementById('mathBtn').onclick = () => {
+        if (parseInt(document.getElementById('mathIn').value) === a * b) {
+          document.getElementById('mathMsg').innerText = "🌟 A+ Student! Correct answer!";
+          markComplete('yr3');
+        } else {
+          document.getElementById('mathMsg').innerText = "❌ Check your math and try again!";
+        }
+      };
+    }
+
+    // 10. ICT & YR 2 - Satellite Signal Fix
+    else if (place === 'ict') {
+      let signal = 20;
+      content.innerHTML = `
+        <h2 class="game-title">ICT & Yr 2: Align the Dishes</h2>
+        <p class="game-desc">Those 2 old satellite dishes are rusty! Click <b>Adjust Dish</b> until signal hits 100%.</p>
+        <div style="font-size:1.5rem; margin:10px;">📡 Signal: <b id="sigVal">20%</b></div>
+        <button class="doodle-btn" id="sigBtn">🔧 Adjust Dish</button>
+        <div class="status-msg" id="sigMsg"></div>
+      `;
+      document.getElementById('sigBtn').onclick = () => {
+        signal = Math.min(100, signal + 20);
+        document.getElementById('sigVal').innerText = signal + '%';
+        if (signal === 100) {
+          document.getElementById('sigMsg').innerText = "📶 Wi-Fi Connected! ICT Lab is online!";
+          markComplete('ict');
+        }
+      };
+    }
+
+    // 11. LIBRARY - Quiet Trivia
+    else if (place === 'library') {
+      content.innerHTML = `
+        <h2 class="game-title">Library: Shhh! Book Riddle</h2>
+        <p class="game-desc"><i>"I have cities, but no houses. I have mountains, but no trees. I have water, but no fish. What am I?"</i></p>
+        <button class="doodle-btn" onclick="checkLib(false)">A Dream</button>
+        <button class="doodle-btn" onclick="checkLib(true)">A Map</button>
+        <button class="doodle-btn" onclick="checkLib(false)">A Painting</button>
+        <div class="status-msg" id="libMsg"></div>
+      `;
+      window.checkLib = (win) => {
+        if (win) {
+          document.getElementById('libMsg').innerText = "🤫 Correct! Just like this Oro Campus map!";
+          markComplete('library');
+        } else {
+          document.getElementById('libMsg').innerText = "📚 Not quite! Think about what you're looking at...";
+        }
+      };
+    }
+
+    // 12. CBC GUARD HOUSE - Password Check
+    else if (place === 'guard') {
+      content.innerHTML = `
+        <h2 class="game-title">CBC Guard House: Gate Check</h2>
+        <p class="game-desc">The guard stops you at the gate: <i>"What is the name of this campus?"</i></p>
+        <input type="text" id="guardIn" class="doodle-input" style="width:180px;" placeholder="Campus name...">
+        <button class="doodle-btn" id="guardBtn">Answer</button>
+        <div class="status-msg" id="guardMsg"></div>
+      `;
+      document.getElementById('guardBtn').onclick = () => {
+        const ans = document.getElementById('guardIn').value.trim().toLowerCase();
+        if (ans === 'oro' || ans === 'oro campus') {
+          document.getElementById('guardMsg').innerText = "🫡 Gate opened! Welcome to Oro Campus!";
+          markComplete('guard');
+        } else {
+          document.getElementById('guardMsg').innerText = "🚫 Wrong! Check the big banner at the top of the map!";
+        }
+      };
+    }
+
+    // 13. WORKSHOP - Fix the Generator
+    else if (place === 'workshop') {
+      let bolts = 0;
+      content.innerHTML = `
+        <h2 class="game-title">Workshop: Tighten the Bolts</h2>
+        <p class="game-desc">Click each loose bolt to tighten it up!</p>
+        <div id="boltRow" style="margin:15px 0;">
+          <button class="doodle-btn bolt">🔩 Loose</button>
+          <button class="doodle-btn bolt">🔩 Loose</button>
+          <button class="doodle-btn bolt">🔩 Loose</button>
+        </div>
+        <div class="status-msg" id="workMsg"></div>
+      `;
+      document.querySelectorAll('.bolt').forEach(btn => {
+        btn.onclick = () => {
+          if (btn.innerText.includes('Tight')) return;
+          btn.innerText = '✅ Tight';
+          btn.style.background = '#b9f6ca';
+          bolts++;
+          if (bolts === 3) {
+            document.getElementById('workMsg').innerText = "🛠️ All fixed! Great work in the Workshop!";
+            markComplete('workshop');
+          }
+        };
+      });
+    }
+  }
+</script>
 </body>
 </html>
