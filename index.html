@@ -1,449 +1,54 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Oro Campus — Interactive Doodle Map</title>
-  <!-- Tailwind CSS for responsive layout & doodle aesthetics -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Hand-drawn storybook fonts -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Architects+Daughter&family=Patrick+Hand&display=swap" rel="stylesheet">
-  <style>
-    :root {
-      --paper: #fcfaf2;
-      --ink: #1c1917;
-      --ink-soft: #44403c;
-      --accent: #f59e0b;
-    }
-
-    * {
-      box-sizing: border-box;
-      user-select: none;
-      -webkit-tap-highlight-color: transparent;
-    }
-
-    body {
-      font-family: 'Patrick Hand', cursive, sans-serif;
-      background-color: #ebe6d8;
-      background-image: radial-gradient(#cbc3b0 1px, transparent 1px);
-      background-size: 18px 18px;
-      color: var(--ink);
-      margin: 0;
-      padding: 0;
-      overflow-x: hidden;
-    }
-
-    h1, h2, h3, .doodle-title {
-      font-family: 'Architects Daughter', cursive, sans-serif;
-    }
-
-    /* Hand-drawn sketchy borders & shadows */
-    .sketch-box {
-      background: var(--paper);
-      border: 3px solid var(--ink);
-      border-radius: 255px 15px 225px 15px / 15px 225px 15px 255px;
-      box-shadow: 4px 4px 0px var(--ink);
-    }
-
-    .sketch-btn {
-      background: #fff;
-      border: 2.5px solid var(--ink);
-      border-radius: 255px 15px 225px 15px / 15px 225px 15px 255px;
-      box-shadow: 3px 3px 0px var(--ink);
-      transition: transform 0.1s ease, box-shadow 0.1s ease, background-color 0.15s ease;
-      cursor: pointer;
-    }
-
-    .sketch-btn:hover {
-      background: #fef3c7;
-      transform: translate(-1px, -1px);
-      box-shadow: 4px 4px 0px var(--ink);
-    }
-
-    .sketch-btn:active {
-      transform: translate(2px, 2px);
-      box-shadow: 1px 1px 0px var(--ink);
-    }
-
-    /* Map Hotspot Pins */
-    .map-pin {
-      position: absolute;
-      transform: translate(-50%, -50%);
-      z-index: 20;
-      cursor: pointer;
-      transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1);
-    }
-
-    .map-pin:hover, .map-pin:focus {
-      transform: translate(-50%, -55%) scale(1.14);
-      z-index: 30;
-    }
-
+<!-- ... existing code ... -->
     .pin-badge {
       display: inline-flex;
       align-items: center;
-      gap: 4px;
-      padding: 3px 9px;
+      gap: 2px;
+      padding: 1px 5px;
       background: rgba(255, 253, 245, 0.94);
-      border: 2px solid var(--ink);
-      border-radius: 18px 4px 16px 6px / 6px 16px 4px 18px;
-      box-shadow: 2px 2px 0px var(--ink);
-      font-size: clamp(11px, 1.15vw, 15px);
+      border: 1.5px solid var(--ink);
+      border-radius: 14px 3px 12px 4px / 4px 12px 3px 14px;
+      box-shadow: 1.5px 1.5px 0px var(--ink);
+      font-size: clamp(8px, 1.05vw, 13px);
+      line-height: 1.1;
       font-weight: 700;
       white-space: nowrap;
       color: var(--ink);
+    }
+
+    @media (max-width: 640px) {
+      .pin-badge {
+        padding: 1px 4px;
+        border-width: 1px;
+        box-shadow: 1px 1px 0px var(--ink);
+        font-size: 8.5px;
+        gap: 1.5px;
+      }
+      .pin-badge .pin-text {
+        max-width: 54px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
     }
 
     .map-pin.completed .pin-badge {
       background: #dcfce7;
       border-color: #15803d;
     }
-
-    @keyframes gentleBob {
-      0%, 100% { transform: translate(-50%, -50%); }
-      50% { transform: translate(-50%, -57%); }
-    }
-
-    .pin-pulse {
-      animation: gentleBob 2.6s ease-in-out infinite;
-    }
-
-    /* Responsive Canvas inside Mini-Games */
-    .game-canvas {
-      background: #fffdf7;
-      border: 2.5px solid var(--ink);
-      border-radius: 12px;
-      display: block;
-      width: 100%;
-      max-width: 100%;
-      touch-action: none;
-    }
-
-    /* Custom subtle scrollbar */
-    ::-webkit-scrollbar { width: 8px; height: 8px; }
-    ::-webkit-scrollbar-track { background: #ebe6d8; }
-    ::-webkit-scrollbar-thumb { background: #78716c; border-radius: 4px; }
-  </style>
-</head>
-<body class="min-h-screen flex flex-col">
-
-  <!-- TOP HUD BAR -->
-  <header class="w-full max-w-7xl mx-auto px-3 pt-3 pb-2">
-    <div class="sketch-box px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
-      <div class="flex items-center gap-3">
-        <span class="text-2xl sm:text-3xl" aria-hidden="true">🗺️</span>
-        <div>
-          <h1 class="text-xl sm:text-2xl font-bold tracking-wide leading-tight">ORO CAMPUS</h1>
-          <p class="text-xs sm:text-sm text-stone-600">Tap any building or spot on the map to play its mini-game!</p>
-        </div>
-      </div>
-
-      <div class="flex flex-wrap items-center gap-2 sm:gap-3">
-        <!-- Score Counter -->
-        <div class="px-3 py-1 bg-amber-100 border-2 border-stone-900 rounded-xl flex items-center gap-1.5 text-sm sm:text-base font-bold">
-          <span>⭐</span>
-          <span>Score: <span id="hud-score">0</span></span>
-        </div>
-
-        <!-- Locations Cleared -->
-        <div class="px-3 py-1 bg-emerald-100 border-2 border-stone-900 rounded-xl flex items-center gap-1.5 text-sm sm:text-base font-bold">
-          <span>📍</span>
-          <span>Cleared: <span id="hud-cleared">0</span>/14</span>
-        </div>
-
-        <!-- Toggle Pins Visibility -->
-        <button id="toggle-pins-btn" class="sketch-btn px-3 py-1 text-sm sm:text-base font-bold" title="Show or hide helper tags">
-          🏷️ Labels: ON
-        </button>
-
-        <!-- Sound Toggle -->
-        <button id="toggle-sound-btn" class="sketch-btn px-3 py-1 text-sm sm:text-base font-bold" title="Toggle retro doodle sound effects">
-          🔊 Sound: ON
-        </button>
-
-        <!-- GitHub / Help Info -->
-        <button id="help-btn" class="sketch-btn px-3 py-1 text-sm sm:text-base font-bold">
-          ❓ Guide
-        </button>
-      </div>
-    </div>
-  </header>
-
+<!-- ... existing code ... -->
   <!-- MAIN INTERACTIVE MAP CONTAINER -->
   <main class="flex-1 w-full max-w-7xl mx-auto px-3 py-2 flex flex-col items-center justify-center">
     <div id="map-wrapper" class="relative w-full sketch-box overflow-hidden bg-[#fcfaf2]">
-      <!-- Define fallback handler early so inline image onerror never misses it -->
-      <script>
-        function handleMapFallback(imgEl) {
-          const trees = [];
-          const bushes = [];
-          const bananas = [];
-
-          function addCloudTree(cx, cy, r = 22) {
-            trees.push(`
-              <g transform="translate(${cx}, ${cy})">
-                <path d="M -3 ${r * 0.5} L -2 ${r * 1.15} M 2 ${r * 0.5} L 3 ${r * 1.15}" stroke="#1c1917" stroke-width="2" stroke-linecap="round"/>
-                <path d="M ${-r * 0.65} ${r * 0.25}
-                         C ${-r * 1.15} ${r * 0.2}, ${-r * 1.15} ${-r * 0.45}, ${-r * 0.65} ${-r * 0.55}
-                         C ${-r * 0.75} ${-r * 1.05}, ${-r * 0.1} ${-r * 1.25}, ${r * 0.15} ${-r * 0.85}
-                         C ${r * 0.65} ${-r * 1.15}, ${r * 1.15} ${-r * 0.65}, ${r * 0.9} ${-r * 0.15}
-                         C ${r * 1.2} ${r * 0.25}, ${r * 0.75} ${r * 0.65}, ${r * 0.25} ${r * 0.45}
-                         C 0 ${r * 0.65}, ${-r * 0.35} ${r * 0.55}, ${-r * 0.65} ${r * 0.25} Z"
-                      fill="#fcfaf2" stroke="#1c1917" stroke-width="2.2" stroke-linejoin="round"/>
-                <path d="M ${-r * 0.25} ${-r * 0.2} Q 0 ${-r * 0.45} ${r * 0.25} ${-r * 0.15}" fill="none" stroke="#1c1917" stroke-width="1.5" stroke-linecap="round"/>
-                <path d="M ${-r * 0.45} ${r * 0.1} Q ${-r * 0.2} ${r * 0.25} 0 ${r * 0.05}" fill="none" stroke="#1c1917" stroke-width="1.4" stroke-linecap="round"/>
-              </g>
-            `);
-          }
-
-          function addBush(cx, cy, w = 24, h = 13) {
-            bushes.push(`
-              <path d="M ${cx - w * 0.5} ${cy + h * 0.3}
-                       C ${cx - w * 0.6} ${cy - h * 0.4}, ${cx - w * 0.2} ${cy - h * 0.7}, ${cx} ${cy - h * 0.45}
-                       C ${cx + w * 0.25} ${cy - h * 0.75}, ${cx + w * 0.6} ${cy - h * 0.35}, ${cx + w * 0.5} ${cy + h * 0.3} Z"
-                    fill="#fcfaf2" stroke="#1c1917" stroke-width="1.9" stroke-linejoin="round"/>
-            `);
-          }
-
-          function addBananaTree(bx, by, scale = 1) {
-            bananas.push(`
-              <g transform="translate(${bx}, ${by}) scale(${scale})">
-                <path d="M -2 0 Q 2 22 -1 44 M 3 0 Q 6 22 4 44" stroke="#1c1917" stroke-width="2.2" fill="none" stroke-linecap="round"/>
-                <path d="M 1 4 Q -24 -8 -36 8 Q -18 4 1 6" fill="#fcfaf2" stroke="#1c1917" stroke-width="1.8" stroke-linejoin="round"/>
-                <path d="M 1 3 Q -18 -20 -32 -12 Q -14 -8 1 5" fill="#fcfaf2" stroke="#1c1917" stroke-width="1.8" stroke-linejoin="round"/>
-                <path d="M 1 3 Q 0 -24 -12 -24 Q -4 -10 1 5" fill="#fcfaf2" stroke="#1c1917" stroke-width="1.8" stroke-linejoin="round"/>
-                <path d="M 1 3 Q 22 -20 34 -8 Q 16 -6 1 5" fill="#fcfaf2" stroke="#1c1917" stroke-width="1.8" stroke-linejoin="round"/>
-                <path d="M 1 4 Q 26 -6 36 10 Q 18 4 1 6" fill="#fcfaf2" stroke="#1c1917" stroke-width="1.8" stroke-linejoin="round"/>
-                <ellipse cx="3" cy="11" rx="4" ry="7" fill="#fff" stroke="#1c1917" stroke-width="1.6"/>
-              </g>
-            `);
-          }
-
-          [
-            [38, 45, 25], [78, 35, 24], [122, 48, 22], [32, 95, 26], [76, 88, 25],
-            [116, 118, 20], [36, 152, 27], [84, 155, 24], [35, 215, 26], [85, 232, 25],
-            [34, 278, 27], [78, 295, 23], [35, 345, 28], [76, 368, 24], [38, 412, 26],
-            [36, 475, 28], [78, 505, 24], [38, 545, 27], [42, 610, 28], [86, 625, 25],
-            [45, 675, 26], [96, 682, 23]
-          ].forEach(([x, y, r]) => addCloudTree(x, y, r));
-
-          [
-            [175, 28, 22], [225, 24, 24], [275, 32, 21], [325, 26, 20], [385, 34, 22],
-            [635, 26, 19], [795, 24, 23], [845, 28, 24], [895, 22, 21],
-            [1025, 35, 23], [1075, 58, 25], [1125, 88, 24], [1158, 138, 25],
-            [318, 92, 16], [352, 96, 15], [285, 148, 18], [312, 162, 16]
-          ].forEach(([x, y, r]) => addCloudTree(x, y, r));
-
-          [
-            [1035, 195, 21], [1085, 225, 24], [1135, 265, 26], [1156, 320, 25],
-            [1148, 455, 25], [1152, 515, 26], [1142, 575, 25], [1122, 635, 24],
-            [1072, 675, 25], [1018, 682, 23], [962, 686, 22], [895, 685, 21],
-            [835, 684, 22], [775, 686, 20], [715, 684, 21], [655, 686, 20],
-            [595, 685, 22], [535, 686, 21], [475, 684, 20], [415, 686, 21],
-            [315, 658, 34]
-          ].forEach(([x, y, r]) => addCloudTree(x, y, r));
-
-          addCloudTree(530, 348, 26);
-
-          for (let x = 265; x <= 925; x += 52) {
-            addBush(x, 272, 26, 13);
-            if (x % 104 === 29) addCloudTree(x + 12, 292, 15);
-          }
-          for (let x = 265; x <= 925; x += 54) {
-            addBush(x, 654, 26, 13);
-            if (x % 108 === 11) addCloudTree(x + 8, 636, 14);
-          }
-          for (let y = 305; y <= 625; y += 46) {
-            addBush(240, y, 14, 24);
-          }
-          for (let y = 305; y <= 625; y += 46) {
-            addBush(948, y, 14, 24);
-          }
-          for (let x = 275; x <= 915; x += 46) {
-            addBush(x, 244, 20, 10);
-          }
-
-          addBananaTree(286, 155, 0.95);
-          addBananaTree(314, 148, 1.05);
-          addBananaTree(342, 156, 0.92);
-          addBananaTree(302, 174, 0.88);
-          addBananaTree(328, 176, 0.96);
-
-          const svgMap = `
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 720" width="1200" height="720">
-            <rect width="1200" height="720" fill="#fcfaf2"/>
-
-            <g stroke="#78716c" stroke-width="1.3" fill="none" stroke-linecap="round" opacity="0.65">
-              <path d="M 330 330 l -3 -6 M 330 330 l 2 -7 M 330 330 l 5 -5"/>
-              <path d="M 650 385 l -3 -6 M 650 385 l 2 -7 M 650 385 l 5 -5"/>
-              <path d="M 465 565 l -3 -6 M 465 565 l 2 -7 M 465 565 l 5 -5"/>
-              <path d="M 790 545 l -3 -6 M 790 545 l 2 -7 M 790 545 l 5 -5"/>
-              <path d="M 180 120 l -3 -6 M 180 120 l 2 -7"/>
-              <path d="M 1030 470 l -3 -6 M 1030 470 l 2 -7"/>
-            </g>
-
-            <path d="M 225 715 L 225 278 Q 225 256 247 256 L 945 256 Q 967 256 967 278 L 967 648 Q 967 670 945 670 L 225 670"
-                  fill="none" stroke="#1c1917" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M 225 715 L 225 278 Q 225 256 247 256 L 945 256 Q 967 256 967 278 L 967 648 Q 967 670 945 670 L 225 670"
-                  fill="none" stroke="#fcfaf2" stroke-width="19" stroke-linecap="round" stroke-linejoin="round"/>
-
-            <path d="M 142 300 L 142 272 Q 142 252 162 252 L 225 256" fill="none" stroke="#1c1917" stroke-width="15"/>
-            <path d="M 142 300 L 142 272 Q 142 252 162 252 L 225 256" fill="none" stroke="#fcfaf2" stroke-width="11"/>
-
-            <path d="M 952 256 L 952 8" fill="none" stroke="#1c1917" stroke-width="17"/>
-            <path d="M 952 256 L 952 8" fill="none" stroke="#fcfaf2" stroke-width="13"/>
-
-            <path d="M 282 238 L 535 238" stroke="#1c1917" stroke-width="5" stroke-linecap="round"/>
-            <path d="M 282 238 L 535 238" stroke="#fcfaf2" stroke-width="2.5" stroke-linecap="round"/>
-            <path d="M 655 196 L 796 188" stroke="#1c1917" stroke-width="4.5" stroke-linecap="round"/>
-            <path d="M 655 196 L 796 188" stroke="#fcfaf2" stroke-width="2" stroke-linecap="round"/>
-
-            <rect x="246" y="278" width="696" height="370" rx="14" fill="none" stroke="#1c1917" stroke-width="1.5" stroke-dasharray="7,7" opacity="0.45"/>
-            <g transform="translate(392, 442)">
-              <rect x="0" y="0" width="12" height="62" fill="#fcfaf2" stroke="#1c1917" stroke-width="1.6"/>
-              <path d="M 2 3 h 8 M 2 6 h 8 M 2 56 h 8 M 2 59 h 8" stroke="#1c1917" stroke-width="1.3"/>
-            </g>
-            <g transform="translate(722, 442)">
-              <rect x="0" y="0" width="12" height="62" fill="#fcfaf2" stroke="#1c1917" stroke-width="1.6"/>
-              <path d="M 2 3 h 8 M 2 6 h 8 M 2 56 h 8 M 2 59 h 8" stroke="#1c1917" stroke-width="1.3"/>
-            </g>
-
-            <g transform="translate(874, 336)">
-              <rect x="0" y="0" width="44" height="78" fill="#fcfaf2" stroke="#1c1917" stroke-width="2"/>
-              <line x1="0" y1="39" x2="44" y2="39" stroke="#1c1917" stroke-width="1.5"/>
-              <circle cx="22" cy="39" r="9" fill="none" stroke="#1c1917" stroke-width="1.5"/>
-              <rect x="12" y="0" width="20" height="14" fill="none" stroke="#1c1917" stroke-width="1.3"/>
-              <rect x="12" y="64" width="20" height="14" fill="none" stroke="#1c1917" stroke-width="1.3"/>
-            </g>
-
-            <g stroke="#1c1917" stroke-width="1.8" fill="none">
-              <rect x="442" y="28" width="142" height="98" rx="2"/>
-              <path d="M 454 28 v 98 M 468 28 v 98 M 482 28 v 98 M 496 28 v 98 M 510 28 v 98 M 524 28 v 98 M 538 28 v 98 M 552 28 v 98 M 566 28 v 98" opacity="0.55"/>
-              <path d="M 988 435 h 118 M 994 430 v 10 M 1004 430 v 10 M 1014 430 v 10 M 1024 430 v 10 M 1034 430 v 10 M 1044 430 v 10 M 1054 430 v 10 M 1064 430 v 10 M 1074 430 v 10 M 1084 430 v 10 M 1094 430 v 10"/>
-            </g>
-
-            ${bananas.join('')}
-            ${trees.join('')}
-            ${bushes.join('')}
-
-            <g transform="translate(600, 14)">
-              <polygon points="-122,12 -94,12 -94,46 -122,46 -108,29" fill="#fff" stroke="#1c1917" stroke-width="2.5" stroke-linejoin="round"/>
-              <polygon points="122,12 94,12 94,46 122,46 108,29" fill="#fff" stroke="#1c1917" stroke-width="2.5" stroke-linejoin="round"/>
-              <rect x="-98" y="6" width="196" height="36" rx="4" fill="#fff" stroke="#1c1917" stroke-width="3"/>
-              <text x="0" y="31" text-anchor="middle" font-family="Comic Sans MS, cursive" font-size="22" font-weight="bold" fill="#1c1917">ORO CAMPUS</text>
-            </g>
-
-            <g transform="translate(138, 196)">
-              <rect x="0" y="14" width="106" height="28" fill="#fff" stroke="#1c1917" stroke-width="2.2"/>
-              <polygon points="-4,14 110,14 102,0 4,0" fill="#e7e5e4" stroke="#1c1917" stroke-width="2.2"/>
-              <path d="M 16 22 h 10 v 10 h -10 z M 46 22 h 12 v 18 h -12 z M 76 22 h 10 v 10 h -10 z" fill="#fcfaf2" stroke="#1c1917" stroke-width="1.5"/>
-              <text x="53" y="-8" text-anchor="middle" font-family="Comic Sans MS, cursive" font-size="14" font-weight="bold">MESS</text>
-            </g>
-
-            <g transform="translate(148, 372)">
-              <rect x="6" y="0" width="28" height="56" fill="#fff" stroke="#1c1917" stroke-width="2.2"/>
-              <polygon points="4,0 36,0 40,-10 2,-10" fill="#e7e5e4" stroke="#1c1917" stroke-width="2"/>
-              <rect x="6" y="72" width="28" height="58" fill="#fff" stroke="#1c1917" stroke-width="2.2"/>
-              <text x="-16" y="62" text-anchor="middle" transform="rotate(-90 -16 62)" font-family="Comic Sans MS, cursive" font-size="14" font-weight="bold">GIRLS DORM</text>
-            </g>
-
-            <g transform="translate(382, 184)">
-              <rect x="0" y="10" width="68" height="22" fill="#fff" stroke="#1c1917" stroke-width="2.2"/>
-              <polygon points="-3,10 71,10 65,0 3,0" fill="#e7e5e4" stroke="#1c1917" stroke-width="2"/>
-              <text x="34" y="48" text-anchor="middle" font-family="Comic Sans MS, cursive" font-size="12" font-weight="bold">FRANKLIN DORMITORY</text>
-            </g>
-
-            <g transform="translate(460, 174)">
-              <rect x="0" y="14" width="50" height="32" fill="#fff" stroke="#1c1917" stroke-width="2.2"/>
-              <polygon points="-4,14 54,14 25,-2" fill="#e7e5e4" stroke="#1c1917" stroke-width="2.2"/>
-              <text x="25" y="-8" text-anchor="middle" font-family="Comic Sans MS" font-size="13" font-weight="bold">RECHALL</text>
-            </g>
-
-            <g transform="translate(442, 28)">
-              <rect x="38" y="8" width="68" height="20" fill="#fff" stroke="#1c1917" stroke-width="2.2"/>
-              <polygon points="35,8 109,8 103,0 41,0" fill="#e7e5e4" stroke="#1c1917" stroke-width="2"/>
-              <rect x="54" y="68" width="68" height="20" fill="#fff" stroke="#1c1917" stroke-width="2.2"/>
-              <polygon points="51,68 125,68 119,60 57,60" fill="#e7e5e4" stroke="#1c1917" stroke-width="2"/>
-              <text x="58" y="44" text-anchor="middle" font-family="Comic Sans MS" font-size="12" font-weight="bold">SENIOR BOYS</text>
-              <text x="58" y="57" text-anchor="middle" font-family="Comic Sans MS" font-size="12" font-weight="bold">DORMITORY</text>
-              <path d="M 142 98 Q 168 106 184 102" fill="none" stroke="#1c1917" stroke-width="3" stroke-dasharray="4,3"/>
-            </g>
-
-            <g transform="translate(538, 164)">
-              <rect x="0" y="14" width="84" height="28" fill="#fff" stroke="#1c1917" stroke-width="2.2"/>
-              <polygon points="-4,14 88,14 42,-3" fill="#e7e5e4" stroke="#1c1917" stroke-width="2.2"/>
-              <rect x="34" y="24" width="16" height="18" fill="#fcfaf2" stroke="#1c1917" stroke-width="1.6"/>
-              <text x="42" y="-8" text-anchor="middle" font-family="Comic Sans MS" font-size="14" font-weight="bold">ADMIN</text>
-            </g>
-
-            <g transform="translate(612, 114)">
-              <rect x="0" y="10" width="54" height="22" fill="#fff" stroke="#1c1917" stroke-width="2.2"/>
-              <polygon points="-3,10 57,10 51,2 3,2" fill="#e7e5e4" stroke="#1c1917" stroke-width="1.8"/>
-              <text x="27" y="-5" text-anchor="middle" font-family="Comic Sans MS" font-size="11" font-weight="bold">YR 3 CLASSROOM</text>
-            </g>
-
-            <g transform="translate(682, 102)">
-              <rect x="0" y="10" width="82" height="22" fill="#fff" stroke="#1c1917" stroke-width="2.2"/>
-              <polygon points="-3,10 85,10 79,2 3,2" fill="#e7e5e4" stroke="#1c1917" stroke-width="1.8"/>
-              <g transform="translate(26, 46)">
-                <path d="M -9 -4 A 11 11 0 0 0 9 -4" fill="none" stroke="#1c1917" stroke-width="2.2"/>
-                <line x1="0" y1="6" x2="0" y2="13" stroke="#1c1917" stroke-width="2"/>
-                <line x1="0" y1="-2" x2="-4" y2="-9" stroke="#1c1917" stroke-width="1.5"/>
-              </g>
-              <g transform="translate(148, 26)">
-                <path d="M -8 -4 A 10 10 0 0 0 8 -4" fill="none" stroke="#1c1917" stroke-width="2.2"/>
-                <line x1="0" y1="5" x2="0" y2="12" stroke="#1c1917" stroke-width="2"/>
-                <line x1="0" y1="-2" x2="4" y2="-9" stroke="#1c1917" stroke-width="1.5"/>
-              </g>
-              <text x="88" y="-5" text-anchor="middle" font-family="Comic Sans MS" font-size="11" font-weight="bold">ICT BUILDING, YR 2 CLASSROOM</text>
-            </g>
-
-            <g transform="translate(705, 198)">
-              <ellipse cx="34" cy="12" rx="38" ry="13" fill="#e0f2fe" stroke="#1c1917" stroke-width="2.2"/>
-              <path d="M 14 11 Q 22 8 30 11 M 40 14 Q 48 11 54 14" stroke="#1c1917" stroke-width="1.3" fill="none"/>
-              <text x="34" y="40" text-anchor="middle" font-family="Comic Sans MS" font-size="12" font-weight="bold">OLD FISH POND</text>
-            </g>
-
-            <g transform="translate(796, 174)">
-              <rect x="0" y="10" width="48" height="22" fill="#fff" stroke="#1c1917" stroke-width="2.2"/>
-              <polygon points="-3,10 51,10 45,2 3,2" fill="#e7e5e4" stroke="#1c1917" stroke-width="1.8"/>
-              <text x="24" y="48" text-anchor="middle" font-family="Comic Sans MS" font-size="12" font-weight="bold">CBC GUARD HOUSE</text>
-            </g>
-
-            <g transform="translate(842, 124)">
-              <rect x="0" y="10" width="92" height="24" fill="#fff" stroke="#1c1917" stroke-width="2.2"/>
-              <polygon points="-3,10 95,10 89,2 3,2" fill="#e7e5e4" stroke="#1c1917" stroke-width="1.8"/>
-              <text x="46" y="48" text-anchor="middle" font-family="Comic Sans MS" font-size="13" font-weight="bold">LIBRARY</text>
-            </g>
-
-            <g transform="translate(992, 344)">
-              <rect x="0" y="10" width="46" height="24" fill="#fff" stroke="#1c1917" stroke-width="2.2"/>
-              <polygon points="-3,10 49,10 43,2 3,2" fill="#e7e5e4" stroke="#1c1917" stroke-width="1.8"/>
-              <text x="72" y="28" text-anchor="middle" font-family="Comic Sans MS" font-size="13" font-weight="bold">WORKSHOP</text>
-            </g>
-
-            <g transform="translate(1158, 368)">
-              <rect x="-34" y="-54" width="24" height="42" fill="#fff" stroke="#1c1917" stroke-width="2.2"/>
-              <text x="0" y="0" text-anchor="middle" transform="rotate(90 0 0)" font-family="Comic Sans MS" font-size="13" font-weight="bold">DKAA COMPOUND</text>
-            </g>
-          </svg>`;
-          imgEl.onerror = null;
-          imgEl.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgMap);
-        }
-      </script>
       <!--
         GITHUB PAGES TIP:
-        Save your Oro Campus doodle map image right next to index.html as "map.png" (or "oro-campus-map.jpg").
-        If "map.png" isn't found locally yet, an automatic SVG vector recreation of the Oro Campus doodle map renders seamlessly!
+        Upload your uploaded map image right next to index.html as "map.png.jpeg" or "map.png".
+        The image loader automatically checks "map.png.jpeg" first, then "map.png", and falls back to the vector doodle if neither is present yet!
       -->
       <img
         id="campus-map-img"
-        src="map.png"
+        src="map.png.jpeg"
         alt="Oro Campus Hand-Drawn Doodle Map"
         class="w-full h-auto block select-none"
-        onerror="handleMapFallback(this)"
+        onerror="loadNextMapSource(this)"
       />
 
       <!-- Interactive Hotspots Layer (Populated via JS using exact percentage coordinates matching the map) -->
@@ -458,1737 +63,183 @@
       </div>
       <div id="quick-jump-list" class="flex flex-wrap gap-1.5"></div>
     </div>
+
+    <!-- Clean Unobstructed Map Sample at Bottom -->
+    <section class="w-full mt-4 mb-6 sketch-box overflow-hidden bg-[#fcfaf2]" aria-label="Full Oro Campus Map View">
+      <img
+        id="campus-map-sample"
+        src="map.png.jpeg"
+        alt="Oro Campus Map Full View"
+        class="w-full h-auto block select-none"
+        onerror="loadNextMapSource(this)"
+      />
+    </section>
   </main>
 
   <!-- MINI-GAME MODAL -->
-  <div id="game-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-[2px] p-3 sm:p-5">
-    <div class="sketch-box w-full max-w-xl max-h-[92vh] flex flex-col overflow-hidden relative animate-[fadeIn_0.15s_ease-out]">
-      <!-- Modal Header -->
-      <div class="px-4 py-3 border-b-2 border-stone-900 bg-amber-50 flex items-center justify-between gap-2">
-        <div class="flex items-center gap-2">
-          <span id="modal-icon" class="text-2xl">🎮</span>
-          <div>
-            <h2 id="modal-title" class="text-lg sm:text-xl font-bold leading-none">Location Name</h2>
-            <p id="modal-subtitle" class="text-xs sm:text-sm text-stone-600 mt-0.5">Mini-game instructions</p>
-          </div>
-        </div>
-        <button id="close-modal-btn" class="sketch-btn px-3 py-1 text-base font-bold bg-red-100 hover:bg-red-200">
-          ✖ Close
-        </button>
-      </div>
-
-      <!-- Modal Game Stage -->
-      <div id="modal-body" class="p-4 overflow-y-auto flex-1 flex flex-col items-center justify-center text-center">
-        <!-- Dynamic game content injected here -->
-      </div>
-
-      <!-- Modal Footer Status -->
-      <div class="px-4 py-2 border-t-2 border-stone-900 bg-stone-100 flex items-center justify-between text-sm">
-        <span id="modal-best" class="font-bold text-stone-700">Best Score: 0</span>
-        <button id="restart-game-btn" class="sketch-btn px-3 py-0.5 text-sm font-bold">↻ Play Again</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- HELP / GITHUB HOSTING MODAL -->
-  <div id="help-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 p-4">
-    <div class="sketch-box w-full max-w-lg p-5 relative">
-      <div class="flex items-center justify-between border-b-2 border-stone-900 pb-2 mb-3">
-        <h2 class="text-xl font-bold">📖 Campus Map & GitHub Setup</h2>
-        <button id="close-help-btn" class="sketch-btn px-2.5 py-0.5 font-bold">✖</button>
-      </div>
-      <div class="space-y-2.5 text-base text-stone-800 leading-snug">
-        <p><strong>1. How to Play:</strong> Click any of the <strong>14 named spots</strong> on the Oro Campus map (or use the Quick Jump bar below the map) to launch its custom mini-game.</p>
-        <p><strong>2. Tiny File Size (&lt; 35 KB):</strong> All code, styles, and sound effects live inside this single <code>index.html</code> file—easily fitting millions of times under GitHub's 1GB repository limit!</p>
+<!-- ... existing code ... -->
         <p><strong>3. Using Your Doodle Map Image on GitHub:</strong></p>
         <ul class="list-disc pl-5 space-y-1 text-sm bg-amber-50 p-2.5 rounded-lg border border-stone-400">
-          <li>Save your final black-and-white Oro Campus map image as <code>map.png</code> in the exact same folder as this <code>index.html</code> file.</li>
-          <li>Push both <code>index.html</code> and <code>map.png</code> to a GitHub repository and enable <strong>GitHub Pages</strong> in Settings → Pages.</li>
-          <li>If <code>map.png</code> isn't present yet, the app automatically draws a built-in vector doodle fallback map so it works immediately!</li>
+          <li>Save your uploaded Oro Campus map image as <code>map.png.jpeg</code> (or <code>map.png</code>) in the exact same folder as this <code>index.html</code> file.</li>
+          <li>Push both <code>index.html</code> and your map image to a GitHub repository and enable <strong>GitHub Pages</strong> in Settings → Pages.</li>
+          <li>If neither image file is present yet, the app automatically draws a built-in vector doodle fallback map so it works immediately!</li>
         </ul>
       </div>
-      <div class="mt-4 text-right">
-        <button id="ok-help-btn" class="sketch-btn px-4 py-1.5 font-bold bg-amber-200">Got It!</button>
-      </div>
-    </div>
-  </div>
-
-  <script>
+<!-- ... existing code ... -->
     /* ============================================================================
-       1. SYNTHESIZED RETRO DOODLE SOUND ENGINE (Zero External Audio Files Needed)
+       2. MULTI-SOURCE MAP LOADER & FALLBACK HAND-DRAWN SVG MAP
        ============================================================================ */
-    const SoundFX = (() => {
-      let enabled = true;
-      let ctx = null;
-
-      function getCtx() {
-        if (!ctx) {
-          const AudioCtx = window.AudioContext || window.webkitAudioContext;
-          if (AudioCtx) ctx = new AudioCtx();
-        }
-        if (ctx && ctx.state === 'suspended') ctx.resume();
-        return ctx;
+    function loadNextMapSource(imgEl) {
+      const step = parseInt(imgEl.dataset.fallbackStep || '0', 10);
+      if (step === 0) {
+        imgEl.dataset.fallbackStep = '1';
+        imgEl.src = 'map.png';
+        return;
       }
-
-      function playTone(freq, type = 'sine', duration = 0.12, vol = 0.12, slideTo = null) {
-        if (!enabled) return;
-        const c = getCtx();
-        if (!c) return;
-        const osc = c.createOscillator();
-        const gain = c.createGain();
-        osc.type = type;
-        osc.frequency.setValueAtTime(freq, c.currentTime);
-        if (slideTo) {
-          osc.frequency.exponentialRampToValueAtTime(slideTo, c.currentTime + duration);
-        }
-        gain.gain.setValueAtTime(vol, c.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.001, c.currentTime + duration);
-        osc.connect(gain);
-        gain.connect(c.destination);
-        osc.start();
-        osc.stop(c.currentTime + duration);
-      }
-
-      return {
-        toggle() {
-          enabled = !enabled;
-          return enabled;
-        },
-        isEnabled: () => enabled,
-        click() { playTone(520, 'triangle', 0.07, 0.1, 680); },
-        good() {
-          playTone(523.25, 'triangle', 0.1, 0.12);
-          setTimeout(() => playTone(659.25, 'triangle', 0.14, 0.12), 75);
-        },
-        win() {
-          [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
-            setTimeout(() => playTone(f, 'triangle', 0.18, 0.13), i * 85);
-          });
-        },
-        bad() { playTone(220, 'sawtooth', 0.22, 0.1, 130); },
-        gulp() { playTone(280, 'sine', 0.09, 0.14, 460); },
-        splash() { playTone(380, 'sine', 0.25, 0.13, 140); },
-        bonk() { playTone(160, 'square', 0.1, 0.11, 90); }
-      };
-    })();
-
-    /* ============================================================================
-       2. FALLBACK HAND-DRAWN SVG MAP (Used if map.png is not yet saved alongside)
-       ============================================================================ */
-    function handleMapFallback(imgEl) {
-      // Procedurally builds a detailed black-and-white storybook doodle map
-      // matching the Oro Campus layout: loop road, field, banana trees, trees,
-      // footpaths, fences, satellite dishes, fish pond, and all 14 spots.
-      const trees = [];
-      const bushes = [];
-      const bananas = [];
-
-      function addCloudTree(cx, cy, r = 22) {
-        trees.push(`
-          <g transform="translate(${cx}, ${cy})">
-            <path d="M -3 ${r * 0.5} L -2 ${r * 1.15} M 2 ${r * 0.5} L 3 ${r * 1.15}" stroke="#1c1917" stroke-width="2" stroke-linecap="round"/>
-            <path d="M ${-r * 0.65} ${r * 0.25}
-                     C ${-r * 1.15} ${r * 0.2}, ${-r * 1.15} ${-r * 0.45}, ${-r * 0.65} ${-r * 0.55}
-                     C ${-r * 0.75} ${-r * 1.05}, ${-r * 0.1} ${-r * 1.25}, ${r * 0.15} ${-r * 0.85}
-                     C ${r * 0.65} ${-r * 1.15}, ${r * 1.15} ${-r * 0.65}, ${r * 0.9} ${-r * 0.15}
-                     C ${r * 1.2} ${r * 0.25}, ${r * 0.75} ${r * 0.65}, ${r * 0.25} ${r * 0.45}
-                     C 0 ${r * 0.65}, ${-r * 0.35} ${r * 0.55}, ${-r * 0.65} ${r * 0.25} Z"
-                  fill="#fcfaf2" stroke="#1c1917" stroke-width="2.2" stroke-linejoin="round"/>
-            <path d="M ${-r * 0.25} ${-r * 0.2} Q 0 ${-r * 0.45} ${r * 0.25} ${-r * 0.15}" fill="none" stroke="#1c1917" stroke-width="1.5" stroke-linecap="round"/>
-            <path d="M ${-r * 0.45} ${r * 0.1} Q ${-r * 0.2} ${r * 0.25} 0 ${r * 0.05}" fill="none" stroke="#1c1917" stroke-width="1.4" stroke-linecap="round"/>
-          </g>
-        `);
-      }
-
-      function addBush(cx, cy, w = 24, h = 13) {
-        bushes.push(`
-          <path d="M ${cx - w * 0.5} ${cy + h * 0.3}
-                   C ${cx - w * 0.6} ${cy - h * 0.4}, ${cx - w * 0.2} ${cy - h * 0.7}, ${cx} ${cy - h * 0.45}
-                   C ${cx + w * 0.25} ${cy - h * 0.75}, ${cx + w * 0.6} ${cy - h * 0.35}, ${cx + w * 0.5} ${cy + h * 0.3} Z"
-                fill="#fcfaf2" stroke="#1c1917" stroke-width="1.9" stroke-linejoin="round"/>
-        `);
-      }
-
-      function addBananaTree(bx, by, scale = 1) {
-        bananas.push(`
-          <g transform="translate(${bx}, ${by}) scale(${scale})">
-            <path d="M -2 0 Q 2 22 -1 44 M 3 0 Q 6 22 4 44" stroke="#1c1917" stroke-width="2.2" fill="none" stroke-linecap="round"/>
-            <path d="M 1 4 Q -24 -8 -36 8 Q -18 4 1 6" fill="#fcfaf2" stroke="#1c1917" stroke-width="1.8" stroke-linejoin="round"/>
-            <path d="M 1 3 Q -18 -20 -32 -12 Q -14 -8 1 5" fill="#fcfaf2" stroke="#1c1917" stroke-width="1.8" stroke-linejoin="round"/>
-            <path d="M 1 3 Q 0 -24 -12 -24 Q -4 -10 1 5" fill="#fcfaf2" stroke="#1c1917" stroke-width="1.8" stroke-linejoin="round"/>
-            <path d="M 1 3 Q 22 -20 34 -8 Q 16 -6 1 5" fill="#fcfaf2" stroke="#1c1917" stroke-width="1.8" stroke-linejoin="round"/>
-            <path d="M 1 4 Q 26 -6 36 10 Q 18 4 1 6" fill="#fcfaf2" stroke="#1c1917" stroke-width="1.8" stroke-linejoin="round"/>
-            <ellipse cx="3" cy="11" rx="4" ry="7" fill="#fff" stroke="#1c1917" stroke-width="1.6"/>
-          </g>
-        `);
-      }
-
-      // Left forest border (west of Girls Dorm & Mess)
-      [
-        [38, 45, 25], [78, 35, 24], [122, 48, 22], [32, 95, 26], [76, 88, 25],
-        [116, 118, 20], [36, 152, 27], [84, 155, 24], [35, 215, 26], [85, 232, 25],
-        [34, 278, 27], [78, 295, 23], [35, 345, 28], [76, 368, 24], [38, 412, 26],
-        [36, 475, 28], [78, 505, 24], [38, 545, 27], [42, 610, 28], [86, 625, 25],
-        [45, 675, 26], [96, 682, 23]
-      ].forEach(([x, y, r]) => addCloudTree(x, y, r));
-
-      // Top & upper-left forest & grove trees
-      [
-        [175, 28, 22], [225, 24, 24], [275, 32, 21], [325, 26, 20], [385, 34, 22],
-        [635, 26, 19], [795, 24, 23], [845, 28, 24], [895, 22, 21],
-        [1025, 35, 23], [1075, 58, 25], [1125, 88, 24], [1158, 138, 25],
-        [318, 92, 16], [352, 96, 15], [285, 148, 18], [312, 162, 16]
-      ].forEach(([x, y, r]) => addCloudTree(x, y, r));
-
-      // Right & bottom-right forest & compound trees
-      [
-        [1035, 195, 21], [1085, 225, 24], [1135, 265, 26], [1156, 320, 25],
-        [1148, 455, 25], [1152, 515, 26], [1142, 575, 25], [1122, 635, 24],
-        [1072, 675, 25], [1018, 682, 23], [962, 686, 22], [895, 685, 21],
-        [835, 684, 22], [775, 686, 20], [715, 684, 21], [655, 686, 20],
-        [595, 685, 22], [535, 686, 21], [475, 684, 20], [415, 686, 21],
-        [315, 658, 34] // Large bottom-left corner tree
-      ].forEach(([x, y, r]) => addCloudTree(x, y, r));
-
-      // Center field lone tree + trees lining the road around the field
-      addCloudTree(530, 348, 26);
-
-      // Top of field (along upper road)
-      for (let x = 265; x <= 925; x += 52) {
-        addBush(x, 272, 26, 13);
-        if (x % 104 === 29) addCloudTree(x + 12, 292, 15);
-      }
-      // Bottom of field (along lower road)
-      for (let x = 265; x <= 925; x += 54) {
-        addBush(x, 654, 26, 13);
-        if (x % 108 === 11) addCloudTree(x + 8, 636, 14);
-      }
-      // Left side of field
-      for (let y = 305; y <= 625; y += 46) {
-        addBush(240, y, 14, 24);
-      }
-      // Right side of field
-      for (let y = 305; y <= 625; y += 46) {
-        addBush(948, y, 14, 24);
-      }
-      // Bushes along upper campus path
-      for (let x = 275; x <= 915; x += 46) {
-        addBush(x, 244, 20, 10);
-      }
-
-      // Banana grove between Mess and Franklin Dormitory
-      addBananaTree(286, 155, 0.95);
-      addBananaTree(314, 148, 1.05);
-      addBananaTree(342, 156, 0.92);
-      addBananaTree(302, 174, 0.88);
-      addBananaTree(328, 176, 0.96);
-
-      const svgMap = `
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 720" width="1200" height="720">
-        <rect width="1200" height="720" fill="#fcfaf2"/>
-
-        <!-- Subtle Grass Tufts & Ground Texture -->
-        <g stroke="#78716c" stroke-width="1.3" fill="none" stroke-linecap="round" opacity="0.65">
-          <path d="M 330 330 l -3 -6 M 330 330 l 2 -7 M 330 330 l 5 -5"/>
-          <path d="M 650 385 l -3 -6 M 650 385 l 2 -7 M 650 385 l 5 -5"/>
-          <path d="M 465 565 l -3 -6 M 465 565 l 2 -7 M 465 565 l 5 -5"/>
-          <path d="M 790 545 l -3 -6 M 790 545 l 2 -7 M 790 545 l 5 -5"/>
-          <path d="M 180 120 l -3 -6 M 180 120 l 2 -7"/>
-          <path d="M 1030 470 l -3 -6 M 1030 470 l 2 -7"/>
-        </g>
-
-        <!-- Perimeter Road Around Central Field -->
-        <path d="M 225 715 L 225 278 Q 225 256 247 256 L 945 256 Q 967 256 967 278 L 967 648 Q 967 670 945 670 L 225 670"
-              fill="none" stroke="#1c1917" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
-        <path d="M 225 715 L 225 278 Q 225 256 247 256 L 945 256 Q 967 256 967 278 L 967 648 Q 967 670 945 670 L 225 670"
-              fill="none" stroke="#fcfaf2" stroke-width="19" stroke-linecap="round" stroke-linejoin="round"/>
-
-        <!-- Connecting Campus Roads & Footpaths -->
-        <path d="M 142 300 L 142 272 Q 142 252 162 252 L 225 256" fill="none" stroke="#1c1917" stroke-width="15"/>
-        <path d="M 142 300 L 142 272 Q 142 252 162 252 L 225 256" fill="none" stroke="#fcfaf2" stroke-width="11"/>
-
-        <path d="M 952 256 L 952 8" fill="none" stroke="#1c1917" stroke-width="17"/>
-        <path d="M 952 256 L 952 8" fill="none" stroke="#fcfaf2" stroke-width="13"/>
-
-        <!-- Footpaths (Franklin Dormitory path & Guard House path) -->
-        <path d="M 282 238 L 535 238" stroke="#1c1917" stroke-width="5" stroke-linecap="round"/>
-        <path d="M 282 238 L 535 238" stroke="#fcfaf2" stroke-width="2.5" stroke-linecap="round"/>
-        <path d="M 655 196 L 796 188" stroke="#1c1917" stroke-width="4.5" stroke-linecap="round"/>
-        <path d="M 655 196 L 796 188" stroke="#fcfaf2" stroke-width="2" stroke-linecap="round"/>
-
-        <!-- Central Field Outline & Cricket Pitches -->
-        <rect x="246" y="278" width="696" height="370" rx="14" fill="none" stroke="#1c1917" stroke-width="1.5" stroke-dasharray="7,7" opacity="0.45"/>
-        <g transform="translate(392, 442)">
-          <rect x="0" y="0" width="12" height="62" fill="#fcfaf2" stroke="#1c1917" stroke-width="1.6"/>
-          <path d="M 2 3 h 8 M 2 6 h 8 M 2 56 h 8 M 2 59 h 8" stroke="#1c1917" stroke-width="1.3"/>
-        </g>
-        <g transform="translate(722, 442)">
-          <rect x="0" y="0" width="12" height="62" fill="#fcfaf2" stroke="#1c1917" stroke-width="1.6"/>
-          <path d="M 2 3 h 8 M 2 6 h 8 M 2 56 h 8 M 2 59 h 8" stroke="#1c1917" stroke-width="1.3"/>
-        </g>
-
-        <!-- Basketball Court -->
-        <g transform="translate(874, 336)">
-          <rect x="0" y="0" width="44" height="78" fill="#fcfaf2" stroke="#1c1917" stroke-width="2"/>
-          <line x1="0" y1="39" x2="44" y2="39" stroke="#1c1917" stroke-width="1.5"/>
-          <circle cx="22" cy="39" r="9" fill="none" stroke="#1c1917" stroke-width="1.5"/>
-          <rect x="12" y="0" width="20" height="14" fill="none" stroke="#1c1917" stroke-width="1.3"/>
-          <rect x="12" y="64" width="20" height="14" fill="none" stroke="#1c1917" stroke-width="1.3"/>
-        </g>
-
-        <!-- Fences (around Senior Boys Dormitory & Workshop garden) -->
-        <g stroke="#1c1917" stroke-width="1.8" fill="none">
-          <rect x="442" y="28" width="142" height="98" rx="2"/>
-          <path d="M 454 28 v 98 M 468 28 v 98 M 482 28 v 98 M 496 28 v 98 M 510 28 v 98 M 524 28 v 98 M 538 28 v 98 M 552 28 v 98 M 566 28 v 98" opacity="0.55"/>
-          <!-- Workshop fence -->
-          <path d="M 988 435 h 118 M 994 430 v 10 M 1004 430 v 10 M 1014 430 v 10 M 1024 430 v 10 M 1034 430 v 10 M 1044 430 v 10 M 1054 430 v 10 M 1064 430 v 10 M 1074 430 v 10 M 1084 430 v 10 M 1094 430 v 10"/>
-        </g>
-
-        <!-- Bananas, Trees & Bushes -->
-        ${bananas.join('')}
-        ${trees.join('')}
-        ${bushes.join('')}
-
-        <!-- Top Title Ribbon Banner -->
-        <g transform="translate(600, 14)">
-          <polygon points="-122,12 -94,12 -94,46 -122,46 -108,29" fill="#fff" stroke="#1c1917" stroke-width="2.5" stroke-linejoin="round"/>
-          <polygon points="122,12 94,12 94,46 122,46 108,29" fill="#fff" stroke="#1c1917" stroke-width="2.5" stroke-linejoin="round"/>
-          <rect x="-98" y="6" width="196" height="36" rx="4" fill="#fff" stroke="#1c1917" stroke-width="3"/>
-          <text x="0" y="31" text-anchor="middle" font-family="Comic Sans MS, cursive" font-size="22" font-weight="bold" fill="#1c1917">ORO CAMPUS</text>
-        </g>
-
-        <!-- Buildings & Labels -->
-        <!-- MESS -->
-        <g transform="translate(138, 196)">
-          <rect x="0" y="14" width="106" height="28" fill="#fff" stroke="#1c1917" stroke-width="2.2"/>
-          <polygon points="-4,14 110,14 102,0 4,0" fill="#e7e5e4" stroke="#1c1917" stroke-width="2.2"/>
-          <path d="M 16 22 h 10 v 10 h -10 z M 46 22 h 12 v 18 h -12 z M 76 22 h 10 v 10 h -10 z" fill="#fcfaf2" stroke="#1c1917" stroke-width="1.5"/>
-          <text x="53" y="-8" text-anchor="middle" font-family="Comic Sans MS, cursive" font-size="14" font-weight="bold">MESS</text>
-        </g>
-
-        <!-- GIRLS DORM -->
-        <g transform="translate(148, 372)">
-          <rect x="6" y="0" width="28" height="56" fill="#fff" stroke="#1c1917" stroke-width="2.2"/>
-          <polygon points="4,0 36,0 40,-10 2,-10" fill="#e7e5e4" stroke="#1c1917" stroke-width="2"/>
-          <rect x="6" y="72" width="28" height="58" fill="#fff" stroke="#1c1917" stroke-width="2.2"/>
-          <text x="-16" y="62" text-anchor="middle" transform="rotate(-90 -16 62)" font-family="Comic Sans MS, cursive" font-size="14" font-weight="bold">GIRLS DORM</text>
-        </g>
-
-        <!-- FRANKLIN DORMITORY -->
-        <g transform="translate(382, 184)">
-          <rect x="0" y="10" width="68" height="22" fill="#fff" stroke="#1c1917" stroke-width="2.2"/>
-          <polygon points="-3,10 71,10 65,0 3,0" fill="#e7e5e4" stroke="#1c1917" stroke-width="2"/>
-          <text x="34" y="48" text-anchor="middle" font-family="Comic Sans MS, cursive" font-size="12" font-weight="bold">FRANKLIN DORMITORY</text>
-        </g>
-
-        <!-- RECHALL -->
-        <g transform="translate(460, 174)">
-          <rect x="0" y="14" width="50" height="32" fill="#fff" stroke="#1c1917" stroke-width="2.2"/>
-          <polygon points="-4,14 54,14 25,-2" fill="#e7e5e4" stroke="#1c1917" stroke-width="2.2"/>
-          <text x="25" y="-8" text-anchor="middle" font-family="Comic Sans MS" font-size="13" font-weight="bold">RECHALL</text>
-        </g>
-
-        <!-- SENIOR BOYS DORMITORY (2 buildings inside fence + path to Yr 3) -->
-        <g transform="translate(442, 28)">
-          <rect x="38" y="8" width="68" height="20" fill="#fff" stroke="#1c1917" stroke-width="2.2"/>
-          <polygon points="35,8 109,8 103,0 41,0" fill="#e7e5e4" stroke="#1c1917" stroke-width="2"/>
-          <rect x="54" y="68" width="68" height="20" fill="#fff" stroke="#1c1917" stroke-width="2.2"/>
-          <polygon points="51,68 125,68 119,60 57,60" fill="#e7e5e4" stroke="#1c1917" stroke-width="2"/>
-          <text x="58" y="44" text-anchor="middle" font-family="Comic Sans MS" font-size="12" font-weight="bold">SENIOR BOYS</text>
-          <text x="58" y="57" text-anchor="middle" font-family="Comic Sans MS" font-size="12" font-weight="bold">DORMITORY</text>
-          <!-- Path from gate leading toward Yr 3 Classroom -->
-          <path d="M 142 98 Q 168 106 184 102" fill="none" stroke="#1c1917" stroke-width="3" stroke-dasharray="4,3"/>
-        </g>
-
-        <!-- ADMIN -->
-        <g transform="translate(538, 164)">
-          <rect x="0" y="14" width="84" height="28" fill="#fff" stroke="#1c1917" stroke-width="2.2"/>
-          <polygon points="-4,14 88,14 42,-3" fill="#e7e5e4" stroke="#1c1917" stroke-width="2.2"/>
-          <rect x="34" y="24" width="16" height="18" fill="#fcfaf2" stroke="#1c1917" stroke-width="1.6"/>
-          <text x="42" y="-8" text-anchor="middle" font-family="Comic Sans MS" font-size="14" font-weight="bold">ADMIN</text>
-        </g>
-
-        <!-- YR 3 CLASSROOM -->
-        <g transform="translate(612, 114)">
-          <rect x="0" y="10" width="54" height="22" fill="#fff" stroke="#1c1917" stroke-width="2.2"/>
-          <polygon points="-3,10 57,10 51,2 3,2" fill="#e7e5e4" stroke="#1c1917" stroke-width="1.8"/>
-          <text x="27" y="-5" text-anchor="middle" font-family="Comic Sans MS" font-size="11" font-weight="bold">YR 3 CLASSROOM</text>
-        </g>
-
-        <!-- ICT BUILDING, YR 2 CLASSROOM & 2 Old Satellite Dishes -->
-        <g transform="translate(682, 102)">
-          <rect x="0" y="10" width="82" height="22" fill="#fff" stroke="#1c1917" stroke-width="2.2"/>
-          <polygon points="-3,10 85,10 79,2 3,2" fill="#e7e5e4" stroke="#1c1917" stroke-width="1.8"/>
-          <!-- Dish 1 (in front of ICT building) -->
-          <g transform="translate(26, 46)">
-            <path d="M -9 -4 A 11 11 0 0 0 9 -4" fill="none" stroke="#1c1917" stroke-width="2.2"/>
-            <line x1="0" y1="6" x2="0" y2="13" stroke="#1c1917" stroke-width="2"/>
-            <line x1="0" y1="-2" x2="-4" y2="-9" stroke="#1c1917" stroke-width="1.5"/>
-          </g>
-          <!-- Dish 2 (in front of Yr 2 classroom) -->
-          <g transform="translate(148, 26)">
-            <path d="M -8 -4 A 10 10 0 0 0 8 -4" fill="none" stroke="#1c1917" stroke-width="2.2"/>
-            <line x1="0" y1="5" x2="0" y2="12" stroke="#1c1917" stroke-width="2"/>
-            <line x1="0" y1="-2" x2="4" y2="-9" stroke="#1c1917" stroke-width="1.5"/>
-          </g>
-          <text x="88" y="-5" text-anchor="middle" font-family="Comic Sans MS" font-size="11" font-weight="bold">ICT BUILDING, YR 2 CLASSROOM</text>
-        </g>
-
-        <!-- OLD FISH POND (in front of Yr 3 classroom) -->
-        <g transform="translate(705, 198)">
-          <ellipse cx="34" cy="12" rx="38" ry="13" fill="#e0f2fe" stroke="#1c1917" stroke-width="2.2"/>
-          <path d="M 14 11 Q 22 8 30 11 M 40 14 Q 48 11 54 14" stroke="#1c1917" stroke-width="1.3" fill="none"/>
-          <text x="34" y="40" text-anchor="middle" font-family="Comic Sans MS" font-size="12" font-weight="bold">OLD FISH POND</text>
-        </g>
-
-        <!-- CBC GUARD HOUSE -->
-        <g transform="translate(796, 174)">
-          <rect x="0" y="10" width="48" height="22" fill="#fff" stroke="#1c1917" stroke-width="2.2"/>
-          <polygon points="-3,10 51,10 45,2 3,2" fill="#e7e5e4" stroke="#1c1917" stroke-width="1.8"/>
-          <text x="24" y="48" text-anchor="middle" font-family="Comic Sans MS" font-size="12" font-weight="bold">CBC GUARD HOUSE</text>
-        </g>
-
-        <!-- LIBRARY -->
-        <g transform="translate(842, 124)">
-          <rect x="0" y="10" width="92" height="24" fill="#fff" stroke="#1c1917" stroke-width="2.2"/>
-          <polygon points="-3,10 95,10 89,2 3,2" fill="#e7e5e4" stroke="#1c1917" stroke-width="1.8"/>
-          <text x="46" y="48" text-anchor="middle" font-family="Comic Sans MS" font-size="13" font-weight="bold">LIBRARY</text>
-        </g>
-
-        <!-- WORKSHOP -->
-        <g transform="translate(992, 344)">
-          <rect x="0" y="10" width="46" height="24" fill="#fff" stroke="#1c1917" stroke-width="2.2"/>
-          <polygon points="-3,10 49,10 43,2 3,2" fill="#e7e5e4" stroke="#1c1917" stroke-width="1.8"/>
-          <text x="72" y="28" text-anchor="middle" font-family="Comic Sans MS" font-size="13" font-weight="bold">WORKSHOP</text>
-        </g>
-
-        <!-- DKAA COMPOUND -->
-        <g transform="translate(1158, 368)">
-          <rect x="-34" y="-54" width="24" height="42" fill="#fff" stroke="#1c1917" stroke-width="2.2"/>
-          <text x="0" y="0" text-anchor="middle" transform="rotate(90 0 0)" font-family="Comic Sans MS" font-size="13" font-weight="bold">DKAA COMPOUND</text>
-        </g>
-      </svg>`;
       imgEl.onerror = null;
-      imgEl.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgMap);
+      handleMapFallback(imgEl);
     }
 
+    function handleMapFallback(imgEl) {
+      // Procedurally builds a detailed black-and-white storybook doodle map
+<!-- ... existing code ... -->
     /* ============================================================================
-       3. ALL 14 ORO CAMPUS LOCATIONS & COORDINATES (Matched to Map Layout)
+       3. ALL 14 ORO CAMPUS LOCATIONS & COORDINATES (Matched to Uploaded Map)
        ============================================================================ */
     const LOCATIONS = [
       {
         id: 'girls_dorm',
         name: 'Girls Dorm',
+        shortName: 'Girls',
         icon: '🎀',
-        x: 11.5, y: 57,
+        x: 11.5, y: 58,
         subtitle: 'Secret Locker Guessing Game — Crack the 3-digit padlock code!'
       },
       {
         id: 'mess',
         name: 'Mess',
+        shortName: 'Mess',
         icon: '🍲',
-        x: 16.5, y: 27,
+        x: 16.5, y: 26,
         subtitle: 'Kai Catcher — Catch falling plates of hot food & avoid burnt pots!'
       },
       {
         id: 'franklin_dorm',
         name: 'Franklin Dormitory',
+        shortName: 'Franklin',
         icon: '🛏️',
-        x: 35.5, y: 31,
+        x: 34.5, y: 33.5,
         subtitle: 'Curfew Lights-Out — Turn off all dorm windows before the bell!'
       },
       {
         id: 'rechall',
         name: 'Rechall',
+        shortName: 'Rechall',
         icon: '🏓',
-        x: 40.5, y: 23,
+        x: 40, y: 21.5,
         subtitle: 'Rec Hall Ping-Pong — Keep the rally going as speed increases!'
       },
       {
         id: 'senior_boys',
         name: 'Senior Boys Dormitory',
+        shortName: 'Sr Boys',
         icon: '🍺',
-        x: 43, y: 12,
+        x: 43, y: 10.5,
         subtitle: 'SP Beer Chug Challenge — Hold to pour & chug to the target line without foaming over!'
       },
       {
         id: 'admin',
         name: 'Admin',
+        shortName: 'Admin',
         icon: '📋',
-        x: 48.5, y: 23,
+        x: 49, y: 22.5,
         subtitle: 'Leave Pass Stamper — Approve valid passes (✅) and reject fake ones (❌)!'
       },
       {
         id: 'yr3_class',
         name: 'Yr 3 Classroom',
+        shortName: 'Yr 3',
         icon: '📐',
-        x: 53, y: 15,
+        x: 53.5, y: 14.5,
         subtitle: 'Pop Quiz Blitz — Answer quick campus & math questions fast!'
       },
       {
         id: 'ict_yr2',
         name: 'ICT & Yr 2 Classroom',
+        shortName: 'ICT/Yr2',
         icon: '📡',
-        x: 64.5, y: 13,
+        x: 64.5, y: 12.5,
         subtitle: 'Satellite Dish Signal — Repeat the flashing dish sequence to restore Wi-Fi!'
       },
       {
         id: 'fish_pond',
         name: 'Old Fish Pond',
+        shortName: 'Pond',
         icon: '🐟',
-        x: 61.5, y: 32,
+        x: 61, y: 33.5,
         subtitle: 'Pond Casting — Time your hook when the shadow swims through the ring!'
       },
       {
         id: 'cbc_guard',
         name: 'CBC Guard House',
+        shortName: 'Guard',
         icon: '🛡️',
-        x: 69.5, y: 30,
+        x: 70, y: 31,
         subtitle: 'Gatekeeper Patrol — Spot the campus intruders sneaking past the gate!'
       },
       {
         id: 'library',
         name: 'Library',
+        shortName: 'Library',
         icon: '📚',
-        x: 75.5, y: 23,
+        x: 76, y: 22,
         subtitle: 'Quiet in the Library! — Tap noisy whispering books before the noise meter fills!'
       },
       {
         id: 'basketball',
         name: 'Basketball Court',
+        shortName: 'Hoops',
         icon: '🏀',
-        x: 71.5, y: 52,
+        x: 71.5, y: 51,
         subtitle: 'Campus Hoops — Stop the power bar in the sweet spot to swish shots!'
       },
       {
         id: 'workshop',
         name: 'Workshop',
+        shortName: 'Workshop',
         icon: '🔨',
-        x: 86.5, y: 53,
+        x: 86.5, y: 53.5,
         subtitle: 'Nail Driver — Tap when the hammer aligns with each loose nail!'
       },
       {
         id: 'dkaa',
         name: 'DKAA Compound',
+        shortName: 'DKAA',
         icon: '🥥',
         x: 96.5, y: 52,
         subtitle: 'Coconut Harvest — Tap falling coconuts from the palms before they hit the ground!'
       }
     ];
-
-    /* ============================================================================
-       4. APP STATE & PERSISTENCE
-       ============================================================================ */
-    const STORAGE_KEY = 'oro_campus_save_v1';
-    let state = {
-      scores: {},     // { locationId: bestScore }
-      showPins: true
-    };
-
-    try {
-      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
-      if (saved && saved.scores) state = { ...state, ...saved };
-    } catch (e) {}
-
-    function saveState() {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      } catch (e) {}
-      updateHUD();
-      renderHotspots();
-      renderQuickJump();
-    }
-
-    function recordGameScore(locId, points) {
-      const prev = state.scores[locId] || 0;
-      if (points > prev) {
-        state.scores[locId] = points;
-      }
-      saveState();
-      const bestEl = document.getElementById('modal-best');
-      if (bestEl) bestEl.textContent = `Best Score: ${state.scores[locId] || 0}`;
-    }
-
-    function updateHUD() {
-      const vals = Object.values(state.scores);
-      const total = vals.reduce((a, b) => a + b, 0);
-      const cleared = vals.filter(v => v > 0).length;
-      document.getElementById('hud-score').textContent = total;
-      document.getElementById('hud-cleared').textContent = cleared;
-    }
-
-    /* ============================================================================
-       5. RENDER MAP PINS & QUICK JUMP BUTTONS
-       ============================================================================ */
-    function renderHotspots() {
-      const layer = document.getElementById('hotspots-layer');
-      layer.innerHTML = '';
-
-      LOCATIONS.forEach((loc, idx) => {
-        const done = (state.scores[loc.id] || 0) > 0;
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = `map-pin pin-pulse ${done ? 'completed' : ''}`;
-        btn.style.left = `${loc.x}%`;
-        btn.style.top = `${loc.y}%`;
-        btn.style.animationDelay = `${(idx % 5) * 0.35}s`;
-        btn.setAttribute('aria-label', `Play ${loc.name} mini-game`);
-
+<!-- ... existing code ... -->
         if (state.showPins) {
+          const isMobile = window.innerWidth < 640;
+          const labelText = isMobile && loc.shortName ? loc.shortName : loc.name;
           btn.innerHTML = `
             <span class="pin-badge">
               <span>${done ? '⭐' : loc.icon}</span>
-              <span>${loc.name}</span>
+              <span class="pin-text">${labelText}</span>
             </span>
           `;
         } else {
           btn.innerHTML = `
-            <span class="pin-badge !px-2 !py-0.5 text-xs">
+            <span class="pin-badge !px-1.5 !py-0.5">
               <span>${done ? '⭐' : loc.icon}</span>
             </span>
           `;
         }
-
-        btn.addEventListener('click', () => {
-          SoundFX.click();
-          openLocationGame(loc.id);
-        });
-
-        layer.appendChild(btn);
-      });
-    }
-
-    function renderQuickJump() {
-      const list = document.getElementById('quick-jump-list');
-      list.innerHTML = '';
-      LOCATIONS.forEach(loc => {
-        const score = state.scores[loc.id] || 0;
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.className = `sketch-btn px-2.5 py-1 text-xs sm:text-sm font-bold flex items-center gap-1 ${score > 0 ? '!bg-emerald-50' : ''}`;
-        b.innerHTML = `<span>${score > 0 ? '⭐' : loc.icon}</span><span>${loc.name}</span>`;
-        b.addEventListener('click', () => {
-          SoundFX.click();
-          openLocationGame(loc.id);
-        });
-        list.appendChild(b);
-      });
-    }
-
-    /* ============================================================================
-       6. MINI-GAME ENGINE & CLEANUP CONTROLLER
-       ============================================================================ */
-    let activeCleanup = null;
-    let currentLocationId = null;
-
-    function stopActiveGame() {
-      if (typeof activeCleanup === 'function') {
-        activeCleanup();
-        activeCleanup = null;
-      }
-    }
-
-    function openLocationGame(locId) {
-      stopActiveGame();
-      currentLocationId = locId;
-      const loc = LOCATIONS.find(l => l.id === locId);
-      if (!loc) return;
-
-      document.getElementById('modal-icon').textContent = loc.icon;
-      document.getElementById('modal-title').textContent = loc.name;
-      document.getElementById('modal-subtitle').textContent = loc.subtitle;
-      document.getElementById('modal-best').textContent = `Best Score: ${state.scores[loc.id] || 0}`;
-
-      const modal = document.getElementById('game-modal');
-      modal.classList.remove('hidden');
-      modal.classList.add('flex');
-
-      const body = document.getElementById('modal-body');
-      body.innerHTML = '';
-
-      const gameFactory = MINI_GAMES[loc.id];
-      if (gameFactory) {
-        activeCleanup = gameFactory(body, (pts) => recordGameScore(loc.id, pts));
-      }
-    }
-
-    function closeGameModal() {
-      stopActiveGame();
-      const modal = document.getElementById('game-modal');
-      modal.classList.add('hidden');
-      modal.classList.remove('flex');
-    }
-
-    /* ============================================================================
-       7. ALL 14 MINI-GAMES IMPLEMENTATION
-       ============================================================================ */
-    const MINI_GAMES = {
-
-      /* 1. GIRLS DORM — Secret Locker Guessing Game */
-      girls_dorm(container, onScore) {
-        const secret = Math.floor(100 + Math.random() * 900);
-        let attempts = 0;
-        let solved = false;
-
-        container.innerHTML = `
-          <div class="w-full max-w-sm space-y-3">
-            <div class="p-3 bg-pink-50 border-2 border-stone-900 rounded-xl">
-              <div class="text-4xl mb-1">🔐</div>
-              <p class="text-base font-bold">Someone locked the Girls Dorm snack locker!</p>
-              <p class="text-sm text-stone-600">Guess the secret 3-digit code (100 – 999).</p>
-            </div>
-            <div class="flex gap-2 justify-center">
-              <input id="gd-input" type="number" min="100" max="999" placeholder="e.g. 500"
-                class="w-36 px-3 py-2 text-center text-xl font-bold border-2 border-stone-900 rounded-xl bg-white focus:outline-none" />
-              <button id="gd-guess-btn" class="sketch-btn px-4 py-2 font-bold text-lg bg-pink-100">Try Code</button>
-            </div>
-            <div id="gd-hint" class="min-h-[36px] text-lg font-bold text-stone-800">Enter a number to get a clue!</div>
-            <div id="gd-history" class="flex flex-wrap gap-1.5 justify-center text-sm"></div>
-          </div>
-        `;
-
-        const input = container.querySelector('#gd-input');
-        const btn = container.querySelector('#gd-guess-btn');
-        const hint = container.querySelector('#gd-hint');
-        const hist = container.querySelector('#gd-history');
-
-        function checkGuess() {
-          if (solved) return;
-          const val = parseInt(input.value, 10);
-          if (isNaN(val) || val < 100 || val > 999) {
-            hint.textContent = '⚠️ Enter a 3-digit number (100–999)!';
-            SoundFX.bad();
-            return;
-          }
-          attempts++;
-          const tag = document.createElement('span');
-          tag.className = 'px-2 py-0.5 border border-stone-900 rounded-lg bg-white font-bold';
-
-          if (val === secret) {
-            solved = true;
-            const pts = Math.max(20, 120 - (attempts - 1) * 12);
-            hint.innerHTML = `🎉 Unlocked in ${attempts} tries! Code was <strong>${secret}</strong> (+${pts} pts)`;
-            tag.textContent = `✅ ${val}`;
-            tag.classList.add('!bg-emerald-200');
-            hist.appendChild(tag);
-            SoundFX.win();
-            onScore(pts);
-          } else if (val < secret) {
-            hint.textContent = `⬆️ HIGHER than ${val}! (Try #${attempts})`;
-            tag.textContent = `↑ ${val}`;
-            hist.appendChild(tag);
-            SoundFX.click();
-          } else {
-            hint.textContent = `⬇️ LOWER than ${val}! (Try #${attempts})`;
-            tag.textContent = `↓ ${val}`;
-            hist.appendChild(tag);
-            SoundFX.click();
-          }
-          input.value = '';
-          input.focus();
-        }
-
-        btn.addEventListener('click', checkGuess);
-        input.addEventListener('keydown', (e) => { if (e.key === 'Enter') checkGuess(); });
-        setTimeout(() => input.focus(), 50);
-        return () => {};
-      },
-
-      /* 2. MESS — Food Catching Game */
-      mess(container, onScore) {
-        container.innerHTML = `
-          <div class="w-full space-y-2">
-            <div class="flex justify-between font-bold text-base px-1">
-              <span>🍲 Caught: <span id="mess-pts">0</span></span>
-              <span>⏱️ Time: <span id="mess-time">20</span>s</span>
-            </div>
-            <canvas id="mess-canvas" width="460" height="270" class="game-canvas"></canvas>
-            <p class="text-xs text-stone-600">Move mouse or drag finger to catch 🍛🍗🍌 and dodge 🔥 burnt pans!</p>
-          </div>
-        `;
-        const canvas = container.querySelector('#mess-canvas');
-        const ctx = canvas.getContext('2d');
-        let score = 0, timeLeft = 20, plateX = 230, running = true;
-        const items = [];
-        const foods = ['🍛', '🍗', '🍌', '🍞', '🥭'];
-
-        function setPlate(clientX) {
-          const rect = canvas.getBoundingClientRect();
-          plateX = ((clientX - rect.left) / rect.width) * canvas.width;
-          plateX = Math.max(35, Math.min(canvas.width - 35, plateX));
-        }
-        canvas.addEventListener('mousemove', e => setPlate(e.clientX));
-        canvas.addEventListener('touchmove', e => { e.preventDefault(); setPlate(e.touches[0].clientX); }, { passive: false });
-
-        const timer = setInterval(() => {
-          if (!running) return;
-          timeLeft--;
-          container.querySelector('#mess-time').textContent = timeLeft;
-          if (timeLeft <= 0) {
-            running = false;
-            SoundFX.win();
-            onScore(score);
-          }
-        }, 1000);
-
-        const spawner = setInterval(() => {
-          if (!running) return;
-          const bad = Math.random() < 0.25;
-          items.push({
-            x: 30 + Math.random() * (canvas.width - 60),
-            y: -20,
-            vy: 2.4 + Math.random() * 2.2,
-            icon: bad ? '🔥' : foods[Math.floor(Math.random() * foods.length)],
-            bad
-          });
-        }, 550);
-
-        let raf;
-        function loop() {
-          ctx.clearRect(0, 0, canvas.width, canvas.height);
-          // Plate
-          ctx.fillStyle = '#fff';
-          ctx.strokeStyle = '#1c1917';
-          ctx.lineWidth = 3;
-          ctx.beginPath();
-          ctx.ellipse(plateX, canvas.height - 22, 42, 11, 0, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.stroke();
-
-          ctx.font = '26px serif';
-          ctx.textAlign = 'center';
-
-          for (let i = items.length - 1; i >= 0; i--) {
-            const it = items[i];
-            if (running) it.y += it.vy;
-            ctx.fillText(it.icon, it.x, it.y);
-
-            if (running && it.y > canvas.height - 42 && it.y < canvas.height - 10 && Math.abs(it.x - plateX) < 44) {
-              items.splice(i, 1);
-              if (it.bad) {
-                score = Math.max(0, score - 10);
-                SoundFX.bad();
-              } else {
-                score += 10;
-                SoundFX.good();
-              }
-              container.querySelector('#mess-pts').textContent = score;
-            } else if (it.y > canvas.height + 20) {
-              items.splice(i, 1);
-            }
-          }
-
-          if (!running) {
-            ctx.fillStyle = 'rgba(252,250,242,0.88)';
-            ctx.fillRect(0, 0, canvas.width, canvas.height);
-            ctx.fillStyle = '#1c1917';
-            ctx.font = 'bold 24px Architects Daughter, sans-serif';
-            ctx.fillText(`Dinner Served! Score: ${score}`, canvas.width / 2, canvas.height / 2);
-            return;
-          }
-          raf = requestAnimationFrame(loop);
-        }
-        raf = requestAnimationFrame(loop);
-
-        return () => { running = false; clearInterval(timer); clearInterval(spawner); cancelAnimationFrame(raf); };
-      },
-
-      /* 3. FRANKLIN DORMITORY — Lights-Out Curfew Puzzle */
-      franklin_dorm(container, onScore) {
-        let grid = Array.from({ length: 9 }, () => Math.random() > 0.45);
-        if (!grid.some(Boolean)) grid[4] = true;
-        let moves = 0;
-
-        container.innerHTML = `
-          <div class="space-y-3">
-            <p class="font-bold text-base">Curfew! Tap windows to switch all lights OFF (🌑).</p>
-            <p class="text-xs text-stone-600">Tapping a window flips it and its neighbors!</p>
-            <div id="fd-grid" class="grid grid-cols-3 gap-2.5 w-60 mx-auto"></div>
-            <div id="fd-status" class="font-bold text-base">Moves: 0</div>
-          </div>
-        `;
-        const gridEl = container.querySelector('#fd-grid');
-        const statusEl = container.querySelector('#fd-status');
-
-        function toggle(idx) {
-          const r = Math.floor(idx / 3), c = idx % 3;
-          [[r, c], [r - 1, c], [r + 1, c], [r, c - 1], [r, c + 1]].forEach(([nr, nc]) => {
-            if (nr >= 0 && nr < 3 && nc >= 0 && nc < 3) {
-              const i = nr * 3 + nc;
-              grid[i] = !grid[i];
-            }
-          });
-        }
-
-        function render() {
-          gridEl.innerHTML = '';
-          grid.forEach((on, i) => {
-            const b = document.createElement('button');
-            b.type = 'button';
-            b.className = `sketch-btn h-16 text-2xl font-bold ${on ? '!bg-amber-300' : '!bg-stone-800 !text-white'}`;
-            b.textContent = on ? '💡' : '🌑';
-            b.addEventListener('click', () => {
-              if (grid.every(v => !v)) return;
-              moves++;
-              toggle(i);
-              SoundFX.click();
-              render();
-              if (grid.every(v => !v)) {
-                const pts = Math.max(25, 110 - moves * 5);
-                statusEl.innerHTML = `😴 Dorm Dark! Solved in ${moves} moves (+${pts} pts)`;
-                SoundFX.win();
-                onScore(pts);
-              } else {
-                statusEl.textContent = `Moves: ${moves}`;
-              }
-            });
-            gridEl.appendChild(b);
-          });
-        }
-        render();
-        return () => {};
-      },
-
-      /* 4. RECHALL — Recreation Hall Ping-Pong */
-      rechall(container, onScore) {
-        container.innerHTML = `
-          <div class="w-full space-y-2">
-            <div class="flex justify-between font-bold text-base px-1">
-              <span>🏓 Rally Hits: <span id="rc-score">0</span></span>
-              <span class="text-stone-600 text-sm">Keep the ball on the table!</span>
-            </div>
-            <canvas id="rc-canvas" width="460" height="250" class="game-canvas"></canvas>
-          </div>
-        `;
-        const canvas = container.querySelector('#rc-canvas');
-        const ctx = canvas.getContext('2d');
-        let running = true, score = 0;
-        let paddleY = 100, aiY = 100;
-        let bx = 230, by = 125, vx = 3.4, vy = 2.4;
-
-        function movePaddle(clientY) {
-          const r = canvas.getBoundingClientRect();
-          paddleY = ((clientY - r.top) / r.height) * canvas.height - 32;
-          paddleY = Math.max(5, Math.min(canvas.height - 69, paddleY));
-        }
-        canvas.addEventListener('mousemove', e => movePaddle(e.clientY));
-        canvas.addEventListener('touchmove', e => { e.preventDefault(); movePaddle(e.touches[0].clientY); }, { passive: false });
-
-        let raf;
-        function loop() {
-          ctx.clearRect(0, 0, canvas.width, canvas.height);
-          // Net
-          ctx.setLineDash([6, 6]);
-          ctx.strokeStyle = '#78716c';
-          ctx.beginPath();
-          ctx.moveTo(canvas.width / 2, 0);
-          ctx.lineTo(canvas.width / 2, canvas.height);
-          ctx.stroke();
-          ctx.setLineDash([]);
-
-          if (running) {
-            bx += vx;
-            by += vy;
-            if (by < 8 || by > canvas.height - 8) vy *= -1;
-
-            // AI paddle on right
-            aiY += ((by - 32) - aiY) * 0.14;
-            aiY = Math.max(5, Math.min(canvas.height - 69, aiY));
-
-            // Player paddle on left
-            if (bx < 28 && bx > 14 && by > paddleY - 6 && by < paddleY + 70) {
-              vx = Math.abs(vx) * 1.05;
-              vy += (by - (paddleY + 32)) * 0.06;
-              score += 10;
-              container.querySelector('#rc-score').textContent = score;
-              SoundFX.good();
-            }
-            // Right paddle bounce
-            if (bx > canvas.width - 28 && bx < canvas.width - 14 && by > aiY - 6 && by < aiY + 70) {
-              vx = -Math.abs(vx);
-              SoundFX.click();
-            }
-            // Miss
-            if (bx < 0) {
-              running = false;
-              SoundFX.bad();
-              onScore(score);
-            }
-          }
-
-          // Draw paddles & ball
-          ctx.fillStyle = '#1c1917';
-          ctx.fillRect(14, paddleY, 10, 64);
-          ctx.fillRect(canvas.width - 24, aiY, 10, 64);
-
-          ctx.beginPath();
-          ctx.arc(bx, by, 8, 0, Math.PI * 2);
-          ctx.fillStyle = '#f59e0b';
-          ctx.fill();
-          ctx.lineWidth = 2;
-          ctx.stroke();
-
-          if (!running) {
-            ctx.fillStyle = 'rgba(252,250,242,0.88)';
-            ctx.fillRect(0, 0, canvas.width, canvas.height);
-            ctx.fillStyle = '#1c1917';
-            ctx.font = 'bold 22px Architects Daughter, sans-serif';
-            ctx.textAlign = 'center';
-            ctx.fillText(`Ball Missed! Rally Score: ${score}`, canvas.width / 2, canvas.height / 2);
-            return;
-          }
-          raf = requestAnimationFrame(loop);
-        }
-        raf = requestAnimationFrame(loop);
-        return () => { running = false; cancelAnimationFrame(raf); };
-      },
-
-      /* 5. SENIOR BOYS DORMITORY — Beer Pour & Chug Challenge */
-      senior_boys(container, onScore) {
-        let level = 0;        // 0 to 100
-        let holding = false;
-        let round = 1;
-        let totalScore = 0;
-        let targetMin = 72;
-        let targetMax = 88;
-        let finished = false;
-
-        container.innerHTML = `
-          <div class="w-full max-w-sm space-y-3">
-            <div class="flex justify-between font-bold text-base">
-              <span>🍺 Round: <span id="sb-round">1</span>/3</span>
-              <span>Score: <span id="sb-score">0</span></span>
-            </div>
-            <p class="text-sm text-stone-700">Hold <strong>POUR & CHUG</strong> to fill the mug right into the green sweet spot without overflowing!</p>
-
-            <!-- Doodle Beer Mug -->
-            <div class="relative w-32 h-44 mx-auto border-4 border-stone-900 rounded-b-2xl bg-white overflow-hidden shadow-[4px_4px_0px_#1c1917]">
-              <!-- Target Zone -->
-              <div id="sb-zone" class="absolute left-0 right-0 bg-emerald-200/80 border-y-2 border-dashed border-emerald-800 z-10"
-                   style="bottom: ${targetMin}%; height: ${targetMax - targetMin}%;"></div>
-              <!-- Golden Liquid -->
-              <div id="sb-liquid" class="absolute bottom-0 left-0 right-0 bg-amber-400 transition-none" style="height: 0%;">
-                <!-- Foam Head -->
-                <div class="w-full h-3 bg-stone-100 border-b-2 border-stone-900"></div>
-              </div>
-            </div>
-
-            <div id="sb-msg" class="font-bold text-base min-h-[26px]">Hold the button below!</div>
-            <button id="sb-hold-btn" class="sketch-btn w-full py-3 text-lg font-bold bg-amber-200 active:bg-amber-300">
-              🍻 HOLD TO POUR & CHUG!
-            </button>
-          </div>
-        `;
-
-        const liquid = container.querySelector('#sb-liquid');
-        const zone = container.querySelector('#sb-zone');
-        const msg = container.querySelector('#sb-msg');
-        const holdBtn = container.querySelector('#sb-hold-btn');
-
-        function newRound() {
-          level = 0;
-          liquid.style.height = '0%';
-          targetMin = 60 + Math.floor(Math.random() * 20);
-          targetMax = targetMin + 14;
-          zone.style.bottom = `${targetMin}%`;
-          zone.style.height = `${targetMax - targetMin}%`;
-        }
-
-        function releasePour() {
-          if (!holding || finished) return;
-          holding = false;
-          if (level >= targetMin && level <= targetMax) {
-            const pts = 40;
-            totalScore += pts;
-            msg.textContent = `🍻 Spot on! +${pts} pts!`;
-            SoundFX.good();
-          } else if (level > targetMax) {
-            msg.textContent = `🫧 Foam overflow! 0 pts this round.`;
-            SoundFX.bad();
-          } else {
-            const pts = Math.max(5, Math.floor(level / 4));
-            totalScore += pts;
-            msg.textContent = `🍺 A bit shy, +${pts} pts.`;
-            SoundFX.click();
-          }
-          container.querySelector('#sb-score').textContent = totalScore;
-
-          if (round >= 3) {
-            finished = true;
-            msg.innerHTML = `🎉 Chug Challenge Complete! Total: <strong>${totalScore} pts</strong>`;
-            SoundFX.win();
-            onScore(totalScore);
-          } else {
-            round++;
-            container.querySelector('#sb-round').textContent = round;
-            setTimeout(newRound, 700);
-          }
-        }
-
-        const startHold = (e) => {
-          e.preventDefault();
-          if (finished) return;
-          holding = true;
-          SoundFX.gulp();
-        };
-
-        holdBtn.addEventListener('mousedown', startHold);
-        holdBtn.addEventListener('touchstart', startHold, { passive: false });
-        window.addEventListener('mouseup', releasePour);
-        window.addEventListener('touchend', releasePour);
-
-        const ticker = setInterval(() => {
-          if (!holding || finished) return;
-          level += 2.3 + round * 0.45;
-          if (level >= 100) {
-            level = 100;
-            liquid.style.height = '100%';
-            releasePour();
-          } else {
-            liquid.style.height = `${level}%`;
-          }
-        }, 30);
-
-        return () => {
-          clearInterval(ticker);
-          window.removeEventListener('mouseup', releasePour);
-          window.removeEventListener('touchend', releasePour);
-        };
-      },
-
-      /* 6. ADMIN — Leave Pass Stamper */
-      admin(container, onScore) {
-        let score = 0, timeLeft = 18, currentValid = true, running = true;
-        const reasons = [
-          { text: 'Medical Clinic Visit 🏥', valid: true },
-          { text: 'Signed by Principal ✍️', valid: true },
-          { text: 'Official Sports Trip 🏆', valid: true },
-          { text: 'Forged Crayon Signature 🖍️', valid: false },
-          { text: 'Expired Last Term 📅', valid: false },
-          { text: 'Missing Stamp ❌', valid: false }
-        ];
-
-        container.innerHTML = `
-          <div class="w-full max-w-sm space-y-3">
-            <div class="flex justify-between font-bold text-base">
-              <span>📋 Stamped: <span id="ad-score">0</span></span>
-              <span>⏱️ <span id="ad-time">18</span>s</span>
-            </div>
-            <div id="ad-card" class="p-4 bg-white border-2 border-stone-900 rounded-xl shadow-[3px_3px_0px_#1c1917]">
-              <div class="text-xs uppercase tracking-wider text-stone-500">Oro Campus Gate Pass</div>
-              <div id="ad-reason" class="text-xl font-bold my-2">Loading...</div>
-            </div>
-            <div class="grid grid-cols-2 gap-3">
-              <button id="ad-reject" class="sketch-btn py-2.5 font-bold text-lg bg-red-100">❌ REJECT</button>
-              <button id="ad-approve" class="sketch-btn py-2.5 font-bold text-lg bg-emerald-100">✅ APPROVE</button>
-            </div>
-          </div>
-        `;
-
-        function nextCard() {
-          const item = reasons[Math.floor(Math.random() * reasons.length)];
-          currentValid = item.valid;
-          container.querySelector('#ad-reason').textContent = item.text;
-        }
-        nextCard();
-
-        function answer(approved) {
-          if (!running) return;
-          if (approved === currentValid) {
-            score += 10;
-            SoundFX.good();
-          } else {
-            score = Math.max(0, score - 5);
-            SoundFX.bad();
-          }
-          container.querySelector('#ad-score').textContent = score;
-          nextCard();
-        }
-
-        container.querySelector('#ad-approve').addEventListener('click', () => answer(true));
-        container.querySelector('#ad-reject').addEventListener('click', () => answer(false));
-
-        const timer = setInterval(() => {
-          timeLeft--;
-          container.querySelector('#ad-time').textContent = timeLeft;
-          if (timeLeft <= 0) {
-            running = false;
-            clearInterval(timer);
-            container.querySelector('#ad-reason').textContent = `Shift Over! Final Score: ${score}`;
-            SoundFX.win();
-            onScore(score);
-          }
-        }, 1000);
-
-        return () => { running = false; clearInterval(timer); };
-      },
-
-      /* 7. YR 3 CLASSROOM — Speed Pop Quiz */
-      yr3_class(container, onScore) {
-        let qIndex = 0, score = 0;
-        const questions = [
-          { q: '12 × 8 = ?', opts: ['84', '96', '108'], a: 1 },
-          { q: 'Which direction does the sun rise?', opts: ['West', 'East', 'North'], a: 1 },
-          { q: '45 + 37 = ?', opts: ['82', '72', '92'], a: 0 },
-          { q: 'How many sides does a hexagon have?', opts: ['5', '6', '8'], a: 1 },
-          { q: '144 ÷ 12 = ?', opts: ['11', '14', '12'], a: 2 }
-        ];
-
-        container.innerHTML = `
-          <div class="w-full max-w-sm space-y-3">
-            <div class="flex justify-between font-bold">
-              <span>Question <span id="y3-num">1</span>/5</span>
-              <span>Score: <span id="y3-score">0</span></span>
-            </div>
-            <div id="y3-q" class="p-4 bg-amber-50 border-2 border-stone-900 rounded-xl text-xl font-bold"></div>
-            <div id="y3-opts" class="grid grid-cols-1 gap-2"></div>
-          </div>
-        `;
-
-        function renderQ() {
-          if (qIndex >= questions.length) {
-            container.querySelector('#y3-q').innerHTML = `🎓 Class Dismissed! Score: <strong>${score} pts</strong>`;
-            container.querySelector('#y3-opts').innerHTML = '';
-            SoundFX.win();
-            onScore(score);
-            return;
-          }
-          const cur = questions[qIndex];
-          container.querySelector('#y3-num').textContent = qIndex + 1;
-          container.querySelector('#y3-q').textContent = cur.q;
-          const optsEl = container.querySelector('#y3-opts');
-          optsEl.innerHTML = '';
-          cur.opts.forEach((opt, idx) => {
-            const b = document.createElement('button');
-            b.className = 'sketch-btn py-2 text-lg font-bold';
-            b.textContent = opt;
-            b.addEventListener('click', () => {
-              if (idx === cur.a) {
-                score += 20;
-                SoundFX.good();
-              } else {
-                SoundFX.bad();
-              }
-              container.querySelector('#y3-score').textContent = score;
-              qIndex++;
-              renderQ();
-            });
-            optsEl.appendChild(b);
-          });
-        }
-        renderQ();
-        return () => {};
-      },
-
-      /* 8. ICT BUILDING & YR 2 CLASSROOM — Satellite Dish Signal Sequence */
-      ict_yr2(container, onScore) {
-        let seq = [], userSeq = [], score = 0, locked = true;
-        const nodes = [
-          { icon: '📡', label: 'ICT Dish' },
-          { icon: '💻', label: 'Lab PC' },
-          { icon: '🛰️', label: 'Yr 2 Dish' },
-          { icon: '📶', label: 'Router' }
-        ];
-
-        container.innerHTML = `
-          <div class="w-full max-w-sm space-y-3">
-            <div class="flex justify-between font-bold">
-              <span>Signal Level: <span id="ict-lvl">1</span></span>
-              <span>Score: <span id="ict-score">0</span></span>
-            </div>
-            <p id="ict-msg" class="text-sm font-bold text-stone-700">Watch the satellite pattern...</p>
-            <div id="ict-grid" class="grid grid-cols-2 gap-3 w-64 mx-auto"></div>
-          </div>
-        `;
-        const gridEl = container.querySelector('#ict-grid');
-        const msgEl = container.querySelector('#ict-msg');
-        const btns = nodes.map((n, idx) => {
-          const b = document.createElement('button');
-          b.className = 'sketch-btn h-20 flex flex-col items-center justify-center font-bold';
-          b.innerHTML = `<span class="text-2xl">${n.icon}</span><span class="text-xs">${n.label}</span>`;
-          b.addEventListener('click', () => {
-            if (locked) return;
-            flash(idx);
-            userSeq.push(idx);
-            const step = userSeq.length - 1;
-            if (userSeq[step] !== seq[step]) {
-              locked = true;
-              msgEl.textContent = `❌ Signal Lost! Final Score: ${score}`;
-              SoundFX.bad();
-              onScore(score);
-              return;
-            }
-            if (userSeq.length === seq.length) {
-              score += seq.length * 15;
-              container.querySelector('#ict-score').textContent = score;
-              container.querySelector('#ict-lvl').textContent = seq.length + 1;
-              SoundFX.good();
-              setTimeout(nextStep, 600);
-            }
-          });
-          gridEl.appendChild(b);
-          return b;
-        });
-
-        function flash(idx) {
-          btns[idx].classList.add('!bg-amber-300', 'scale-105');
-          SoundFX.click();
-          setTimeout(() => btns[idx].classList.remove('!bg-amber-300', 'scale-105'), 260);
-        }
-
-        function nextStep() {
-          locked = true;
-          userSeq = [];
-          seq.push(Math.floor(Math.random() * 4));
-          msgEl.textContent = 'Watch the pattern...';
-          seq.forEach((val, i) => {
-            setTimeout(() => {
-              flash(val);
-              if (i === seq.length - 1) {
-                setTimeout(() => {
-                  locked = false;
-                  msgEl.textContent = 'Your turn! Repeat the signal!';
-                }, 350);
-              }
-            }, (i + 1) * 520);
-          });
-        }
-
-        const startT = setTimeout(nextStep, 400);
-        return () => { locked = true; clearTimeout(startT); };
-      },
-
-      /* 9. OLD FISH POND — Pond Casting Timing Game */
-      fish_pond(container, onScore) {
-        container.innerHTML = `
-          <div class="w-full space-y-2">
-            <div class="flex justify-between font-bold px-1">
-              <span>🐟 Fish Caught: <span id="fp-score">0</span></span>
-              <span>Casts Left: <span id="fp-casts">5</span></span>
-            </div>
-            <canvas id="fp-canvas" width="460" height="220" class="game-canvas"></canvas>
-            <button id="fp-cast-btn" class="sketch-btn w-full py-2 font-bold text-lg bg-sky-100">🎣 PULL LINE NOW!</button>
-          </div>
-        `;
-        const canvas = container.querySelector('#fp-canvas');
-        const ctx = canvas.getContext('2d');
-        let fishX = 40, dir = 3.6, score = 0, casts = 5, running = true;
-
-        container.querySelector('#fp-cast-btn').addEventListener('click', () => {
-          if (!running) return;
-          casts--;
-          container.querySelector('#fp-casts').textContent = casts;
-          const dist = Math.abs(fishX - canvas.width / 2);
-          if (dist < 38) {
-            score += 25;
-            SoundFX.win();
-          } else if (dist < 75) {
-            score += 10;
-            SoundFX.splash();
-          } else {
-            SoundFX.bad();
-          }
-          container.querySelector('#fp-score').textContent = score;
-          dir = (dir > 0 ? 1 : -1) * (3.6 + (5 - casts) * 0.7);
-          if (casts <= 0) {
-            running = false;
-            onScore(score);
-          }
-        });
-
-        let raf;
-        function loop() {
-          ctx.clearRect(0, 0, canvas.width, canvas.height);
-          // Pond ripples
-          ctx.fillStyle = '#e0f2fe';
-          ctx.beginPath();
-          ctx.ellipse(canvas.width / 2, canvas.height / 2, 200, 82, 0, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.strokeStyle = '#1c1917';
-          ctx.lineWidth = 2.5;
-          ctx.stroke();
-
-          // Target Bobber Ring in Center
-          ctx.strokeStyle = '#dc2626';
-          ctx.lineWidth = 3;
-          ctx.beginPath();
-          ctx.arc(canvas.width / 2, canvas.height / 2, 34, 0, Math.PI * 2);
-          ctx.stroke();
-
-          if (running) {
-            fishX += dir;
-            if (fishX > canvas.width - 55 || fishX < 55) dir *= -1;
-          }
-
-          ctx.font = '32px serif';
-          ctx.textAlign = 'center';
-          ctx.fillText('🐟', fishX, canvas.height / 2 + 10);
-
-          if (!running) {
-            ctx.fillStyle = 'rgba(252,250,242,0.88)';
-            ctx.fillRect(0, 0, canvas.width, canvas.height);
-            ctx.fillStyle = '#1c1917';
-            ctx.font = 'bold 22px Architects Daughter, sans-serif';
-            ctx.fillText(`Fishing Complete! Score: ${score}`, canvas.width / 2, canvas.height / 2);
-            return;
-          }
-          raf = requestAnimationFrame(loop);
-        }
-        raf = requestAnimationFrame(loop);
-        return () => { running = false; cancelAnimationFrame(raf); };
-      },
-
-      /* 10. CBC GUARD HOUSE — Gatekeeper Intruder Spotter */
-      cbc_guard(container, onScore) {
-        let score = 0, timeLeft = 16, running = true;
-        container.innerHTML = `
-          <div class="w-full max-w-sm space-y-2">
-            <div class="flex justify-between font-bold">
-              <span>🛡️ Caught: <span id="cg-score">0</span></span>
-              <span>⏱️ <span id="cg-time">16</span>s</span>
-            </div>
-            <p class="text-xs text-stone-600">Tap sneaky intruders (🥷) at the campus gates! Don't tap students (🎒)!</p>
-            <div id="cg-grid" class="grid grid-cols-3 gap-2.5 w-64 mx-auto"></div>
-          </div>
-        `;
-        const grid = container.querySelector('#cg-grid');
-        const cells = Array.from({ length: 6 }, () => {
-          const b = document.createElement('button');
-          b.className = 'sketch-btn h-20 text-3xl font-bold';
-          b.textContent = '🚧';
-          grid.appendChild(b);
-          return b;
-        });
-
-        const spawner = setInterval(() => {
-          if (!running) return;
-          cells.forEach(c => { c.textContent = '🚧'; c.dataset.type = ''; });
-          const idx = Math.floor(Math.random() * cells.length);
-          const isBad = Math.random() > 0.3;
-          cells[idx].textContent = isBad ? '🥷' : '🎒';
-          cells[idx].dataset.type = isBad ? 'bad' : 'student';
-        }, 720);
-
-        cells.forEach(c => {
-          c.addEventListener('click', () => {
-            if (!running || !c.dataset.type) return;
-            if (c.dataset.type === 'bad') {
-              score += 15;
-              SoundFX.good();
-            } else {
-              score = Math.max(0, score - 10);
-              SoundFX.bad();
-            }
-            c.textContent = '🚧';
-            c.dataset.type = '';
-            container.querySelector('#cg-score').textContent = score;
-          });
-        });
-
-        const timer = setInterval(() => {
-          timeLeft--;
-          container.querySelector('#cg-time').textContent = timeLeft;
-          if (timeLeft <= 0) {
-            running = false;
-            clearInterval(timer);
-            clearInterval(spawner);
-            SoundFX.win();
-            onScore(score);
-          }
-        }, 1000);
-
-        return () => { running = false; clearInterval(timer); clearInterval(spawner); };
-      },
-
-      /* 11. LIBRARY — Shhh! Quiet the Whispering Books */
-      library(container, onScore) {
-        let score = 0, noise = 15, running = true;
-        container.innerHTML = `
-          <div class="w-full max-w-sm space-y-3">
-            <div class="flex justify-between font-bold">
-              <span>🤫 Shushed: <span id="lb-score">0</span></span>
-              <span>Noise: <span id="lb-noise">15</span>%</span>
-            </div>
-            <div class="w-full h-4 bg-white border-2 border-stone-900 rounded-full overflow-hidden">
-              <div id="lb-bar" class="h-full bg-rose-400 transition-all" style="width: 15%"></div>
-            </div>
-            <div id="lb-shelf" class="grid grid-cols-4 gap-2 w-64 mx-auto"></div>
-            <p class="text-xs text-stone-600">Tap noisy chattering books (🗣️) before noise hits 100%!</p>
-          </div>
-        `;
-        const shelf = container.querySelector('#lb-shelf');
-        const books = Array.from({ length: 8 }, () => {
-          const b = document.createElement('button');
-          b.className = 'sketch-btn h-16 text-2xl';
-          b.textContent = '📕';
-          b.addEventListener('click', () => {
-            if (!running) return;
-            if (b.dataset.noisy === '1') {
-              b.dataset.noisy = '0';
-              b.textContent = '📕';
-              b.classList.remove('!bg-amber-200');
-              score += 10;
-              noise = Math.max(0, noise - 8);
-              container.querySelector('#lb-score').textContent = score;
-              SoundFX.click();
-            }
-          });
-          shelf.appendChild(b);
-          return b;
-        });
-
-        const loop = setInterval(() => {
-          if (!running) return;
-          const rand = books[Math.floor(Math.random() * books.length)];
-          rand.dataset.noisy = '1';
-          rand.textContent = '🗣️';
-          rand.classList.add('!bg-amber-200');
-
-          const activeNoisy = books.filter(b => b.dataset.noisy === '1').length;
-          noise = Math.min(100, noise + activeNoisy * 4);
-          container.querySelector('#lb-noise').textContent = noise;
-          container.querySelector('#lb-bar').style.width = `${noise}%`;
-
-          if (noise >= 100) {
-            running = false;
-            clearInterval(loop);
-            SoundFX.win();
-            onScore(score);
-          }
-        }, 650);
-
-        return () => { running = false; clearInterval(loop); };
-      },
-
-      /* 12. BASKETBALL COURT — Free Throw Shootout */
-      basketball(container, onScore) {
-        let meter = 0, dir = 3.2, shots = 5, score = 0;
-        container.innerHTML = `
-          <div class="w-full max-w-sm space-y-3">
-            <div class="flex justify-between font-bold">
-              <span>🏀 Points: <span id="bb-score">0</span></span>
-              <span>Shots Left: <span id="bb-shots">5</span></span>
-            </div>
-            <div class="text-5xl my-1" id="bb-hoop">🏀 ➔ 🥅</div>
-            <div class="relative w-full h-7 bg-white border-2 border-stone-900 rounded-xl overflow-hidden">
-              <div class="absolute top-0 bottom-0 left-[42%] w-[16%] bg-emerald-300 border-x-2 border-stone-900"></div>
-              <div id="bb-cursor" class="absolute top-0 bottom-0 w-2 bg-stone-900" style="left: 0%"></div>
-            </div>
-            <div id="bb-msg" class="font-bold text-base">Tap SHOOT when the bar hits green!</div>
-            <button id="bb-shoot" class="sketch-btn w-full py-2.5 text-lg font-bold bg-orange-100">🏀 SHOOT!</button>
-          </div>
-        `;
-        const cursor = container.querySelector('#bb-cursor');
-        const msg = container.querySelector('#bb-msg');
-
-        const tick = setInterval(() => {
-          if (shots <= 0) return;
-          meter += dir;
-          if (meter >= 98 || meter <= 0) dir *= -1;
-          cursor.style.left = `${meter}%`;
-        }, 20);
-
-        container.querySelector('#bb-shoot').addEventListener('click', () => {
-          if (shots <= 0) return;
-          shots--;
-          container.querySelector('#bb-shots').textContent = shots;
-          if (meter >= 41 && meter <= 59) {
-            score += 30;
-            msg.textContent = '🔥 SWISH! +30 pts!';
-            SoundFX.win();
-          } else if (meter >= 30 && meter <= 70) {
-            score += 15;
-            msg.textContent = '👏 Rim bounce in! +15 pts!';
-            SoundFX.good();
-          } else {
-            msg.textContent = '🧱 Brick! Missed the hoop.';
-            SoundFX.bad();
-          }
-          container.querySelector('#bb-score').textContent = score;
-          if (shots <= 0) {
-            clearInterval(tick);
-            msg.innerHTML = `🏆 Final Game Score: <strong>${score} pts</strong>`;
-            onScore(score);
-          }
-        });
-
-        return () => clearInterval(tick);
-      },
-
-      /* 13. WORKSHOP — Nail Hammering Rhythm Game */
-      workshop(container, onScore) {
-        let nails = [0, 0, 0, 0, 0]; // 0 to 3 hits needed
-        let activeIdx = 0;
-        let score = 0;
-        let timeLeft = 15;
-        let running = true;
-
-        container.innerHTML = `
-          <div class="w-full max-w-sm space-y-3">
-            <div class="flex justify-between font-bold">
-              <span>🔨 Planks Fixed: <span id="ws-score">0</span></span>
-              <span>⏱️ <span id="ws-time">15</span>s</span>
-            </div>
-            <div id="ws-nails" class="flex justify-around items-end h-28 p-3 bg-amber-50 border-2 border-stone-900 rounded-xl"></div>
-            <button id="ws-hit" class="sketch-btn w-full py-3 text-lg font-bold bg-stone-200">🔨 HAMMER NAIL!</button>
-          </div>
-        `;
-        const nailsEl = container.querySelector('#ws-nails');
-
-        function renderNails() {
-          nailsEl.innerHTML = '';
-          nails.forEach((h, i) => {
-            const height = Math.max(12, 56 - h * 15);
-            const col = document.createElement('div');
-            col.className = 'flex flex-col items-center';
-            col.innerHTML = `
-              <span class="text-xs font-bold mb-1">${i === activeIdx ? '⬇️' : ''}</span>
-              <div class="w-3 bg-stone-700 border border-stone-900" style="height: ${height}px"></div>
-              <div class="w-10 h-4 bg-amber-300 border-2 border-stone-900"></div>
-            `;
-            nailsEl.appendChild(col);
-          });
-        }
-        renderNails();
-
-        container.querySelector('#ws-hit').addEventListener('click', () => {
-          if (!running) return;
-          nails[activeIdx]++;
-          SoundFX.bonk();
-          if (nails[activeIdx] >= 3) {
-            activeIdx++;
-            if (activeIdx >= nails.length) {
-              score += 35;
-              container.querySelector('#ws-score').textContent = score;
-              nails = [0, 0, 0, 0, 0];
-              activeIdx = 0;
-              SoundFX.good();
-            }
-          }
-          renderNails();
-        });
-
-        const timer = setInterval(() => {
-          timeLeft--;
-          container.querySelector('#ws-time').textContent = timeLeft;
-          if (timeLeft <= 0) {
-            running = false;
-            clearInterval(timer);
-            SoundFX.win();
-            onScore(score);
-          }
-        }, 1000);
-
-        return () => { running = false; clearInterval(timer); };
-      },
-
-      /* 14. DKAA COMPOUND — Coconut Harvest Reflex Game */
-      dkaa(container, onScore) {
-        let score = 0, timeLeft = 16, running = true;
-        container.innerHTML = `
-          <div class="w-full max-w-sm space-y-2">
-            <div class="flex justify-between font-bold">
-              <span>🥥 Coconuts: <span id="dk-score">0</span></span>
-              <span>⏱️ <span id="dk-time">16</span>s</span>
-            </div>
-            <p class="text-xs text-stone-600">Tap ripe coconuts (🥥) in the palms before they drop!</p>
-            <div id="dk-field" class="relative w-full h-56 bg-emerald-50 border-2 border-stone-900 rounded-xl overflow-hidden">
-              <div class="text-center text-3xl pt-1 tracking-widest">🌴 🌴 🌴 🌴</div>
-            </div>
-          </div>
-        `;
-        const field = container.querySelector('#dk-field');
-
-        const spawner = setInterval(() => {
-          if (!running) return;
-          const coco = document.createElement('button');
-          coco.type = 'button';
-          coco.textContent = '🥥';
-          coco.className = 'absolute text-3xl cursor-pointer transition-transform hover:scale-125';
-          coco.style.left = `${10 + Math.random() * 80}%`;
-          coco.style.top = `${28 + Math.random() * 55}%`;
-          coco.addEventListener('click', () => {
-            if (!running) return;
-            score += 10;
-            container.querySelector('#dk-score').textContent = score;
-            SoundFX.good();
-            coco.remove();
-          });
-          field.appendChild(coco);
-          setTimeout(() => { if (coco.parentNode) coco.remove(); }, 1100);
-        }, 520);
-
-        const timer = setInterval(() => {
-          timeLeft--;
-          container.querySelector('#dk-time').textContent = timeLeft;
-          if (timeLeft <= 0) {
-            running = false;
-            clearInterval(timer);
-            clearInterval(spawner);
-            field.innerHTML = `<div class="h-full flex items-center justify-center font-bold text-xl">🥥 Harvest Done! Score: ${score}</div>`;
-            SoundFX.win();
-            onScore(score);
-          }
-        }, 1000);
-
-        return () => { running = false; clearInterval(timer); clearInterval(spawner); };
-      }
-    };
-
-    /* ============================================================================
-       8. EVENT LISTENERS & INITIALIZATION
-       ============================================================================ */
-    document.getElementById('close-modal-btn').addEventListener('click', () => {
-      SoundFX.click();
-      closeGameModal();
-    });
-
-    document.getElementById('restart-game-btn').addEventListener('click', () => {
-      SoundFX.click();
-      if (currentLocationId) openLocationGame(currentLocationId);
-    });
-
-    document.getElementById('toggle-pins-btn').addEventListener('click', (e) => {
-      state.showPins = !state.showPins;
-      e.target.textContent = `🏷️ Labels: ${state.showPins ? 'ON' : 'OFF'}`;
-      SoundFX.click();
-      saveState();
-    });
-
-    document.getElementById('toggle-sound-btn').addEventListener('click', (e) => {
-      const on = SoundFX.toggle();
-      e.target.textContent = `🔊 Sound: ${on ? 'ON' : 'OFF'}`;
-      if (on) SoundFX.click();
-    });
-
-    const helpModal = document.getElementById('help-modal');
-    document.getElementById('help-btn').addEventListener('click', () => {
-      SoundFX.click();
-      helpModal.classList.remove('hidden');
-      helpModal.classList.add('flex');
-    });
-    ['close-help-btn', 'ok-help-btn'].forEach(id => {
-      document.getElementById(id).addEventListener('click', () => {
-        SoundFX.click();
-        helpModal.classList.add('hidden');
-        helpModal.classList.remove('flex');
-      });
-    });
-
-    document.getElementById('reset-progress-btn').addEventListener('click', () => {
-      state.scores = {};
-      SoundFX.bad();
-      saveState();
-    });
-
-    // Close modals on Escape key
-    window.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') {
-        closeGameModal();
-        helpModal.classList.add('hidden');
-        helpModal.classList.remove('flex');
-      }
-    });
+<!-- ... existing code ... -->
+    // Re-render hotspot label lengths cleanly on screen resize/orientation change
+    window.addEventListener('resize', renderHotspots);
 
     // Boot App
     updateHUD();
